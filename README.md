@@ -1,5 +1,7 @@
 # mihomo-tui
 
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+
 **一个内核在手、终端即客户端的 Clash 客户端 —— 没有 Electron，没有托盘，没有后台服务。**
 
 [![ci](https://github.com/DeltelecAAA/mihomo-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/DeltelecAAA/mihomo-tui/actions/workflows/ci.yml)
@@ -17,29 +19,26 @@
 │status    running                                        │ │now       ↓ 4.3 MB/s   ↑ 48.0 KB/s                        │
 │mode      [rule]  global  direct  (m)                    │ │session   ↓ 9.0 GB · ↑ 240.0 MB · 3 conns · 33.0 MB mem   │
 │system    (p) proxy on · 127.0.0.1:7890 (desktop)        │ │down      peak 5.2 MB/s                                   │
-│tun       (t) off · needs admin                          │ │⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣾⠀⠀⠀⠀⠀⠀⠀⠀⠀          │
-│action    (s) stop · (S) restart                         │ │⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣤⣄⡀⠀⠀⠀⠀⠀⠀⠀⢀⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀          │
-└─────────────────────────────────────────────────────────┘ │⠀⠀⠀⠀⠀⠀⠀⢀⣾⣿⣿⣿⣿⡆⠀⠀⠀⠀⠀⠀⣸⣿⣠⣴⣦⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⣸⣿⣿⣿⡀⠀⠀⠀⠀⠀⠀⠀⠀          │
-┌ Subscription ───────────────────────────────────────────┐ │⠀⠀⠀⠀⢠⠀⢠⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⢠⣿⣿⣿⣿⣿⣿⣷⡀⠀⠀⠀⠀⠀⠀⢰⣿⣿⣿⣿⣷⡄⠀⠀⠀⠀⠀⠀⡄          │
-│profile   机场 A · 专业版 · updated 1h ago               │ │⠀⠀⠀⠀⣼⢀⣾⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⣼⣿⣿⣿⣿⣿⣿⣿⣷⡄⠀⠀⠀⠀⢀⣿⣿⣿⣿⣿⣿⣿⡄⠀⠀⠀⠀⢠⡇          │
-│quota     14.2G / 100G                                   │ │⠀⠀⠀⢀⣿⣼⣿⣿⣿⣿⣿⣿⣿⣧⠀⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡄⠀⠀⠀⣼⣿⣿⣿⣿⣿⣿⣿⣿⡄⠀⠀⠀⣼⣷          │
-│          ━━━━━━─────────────────────────────────── 14.2%│ │⣧⠀⠀⣸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡆⠀⠀⠀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⡀⠀⢠⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡀⠀⢀⣿⣿          │
-│expires   2030-03-17 · 1199 days                         │ │⣿⣆⢀⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⠀⣸⣿⣿          │
-│action    (u) update · (U) update all                    │ │⣿⣿⣼⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣧⠀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣧⣿⣿⣿          │
-└─────────────────────────────────────────────────────────┘ │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣇⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿          │
-┌ Core Info ──────────────────────────────────────────────┐ │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿          │
-│version   mihomo v1.19.34                                │ │up        peak 354.9 KB/s                                 │
-│runtime   up 2h 3m · pid 4242 · 514 rules                │ │⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀          │
-│inbound   mixed :7890                                    │ │⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀          │
-│api       127.0.0.1:9090                                 │ │⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀          │
-│test      https://www.gstatic.com/generate_204           │ │⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀          │
-└─────────────────────────────────────────────────────────┘ │⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀          │
-┌ Network Info ───────────────────────────────────────────┐ │⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀          │
-│egress    108.70.34.33                                   │ │⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀          │
-│place     CN · Xianyang, Shaanxi                         │ │⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀          │
-│network   AS4134 Chinanet                                │ │⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀          │
-│zone      Asia/Shanghai                                  │ │⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰          │
-│action    (i) refresh                                    │ │⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾          │
+│tun       (t) off · needs admin                          │ │⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣾⠀⠀⠀⠀⠀⠀⠀⠀⠀                     │
+│action    (s) stop · (S) restart                         │ │⠀⠀⠀⠀⠀⠀⣠⣤⣄⡀⠀⠀⠀⠀⠀⠀⠀⢀⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀                     │
+├ Subscription ───────────────────────────────────────────┤ │⠀⠀⠀⠀⢀⣾⣿⣿⣿⣿⡆⠀⠀⠀⠀⠀⠀⣸⣿⣠⣴⣦⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⣸⣿⣿⣿⡀⠀⠀⠀⠀⠀⠀⠀⠀                     │
+│profile   机场 A · 专业版 · updated 1h ago               │ │⠀⠀⢠⠀⢠⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⢠⣿⣿⣿⣿⣿⣿⣷⡀⠀⠀⠀⠀⠀⠀⢰⣿⣿⣿⣿⣷⡄⠀⠀⠀⠀⠀⠀⡄                     │
+│quota     14.2G / 100G                                   │ │⠀⠀⣼⢀⣾⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⣼⣿⣿⣿⣿⣿⣿⣿⣷⡄⠀⠀⠀⠀⢀⣿⣿⣿⣿⣿⣿⣿⡄⠀⠀⠀⠀⢠⡇                     │
+│          ━━━━━━─────────────────────────────────── 14.2%│ │⠀⠀⢀⣿⣼⣿⣿⣿⣿⣿⣿⣿⣧⠀⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡄⠀⠀⠀⣼⣿⣿⣿⣿⣿⣿⣿⣿⡄⠀⠀⠀⣼⣷                     │
+│expires   2030-03-17 · 1199 days                         │ │⣧⠀⠀⣸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡆⠀⠀⠀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⡀⠀⢠⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡀⠀⢀⣿⣿                     │
+│action    (u) update · (U) update all                    │ │⣿⣆⢀⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⠀⣸⣿⣿                     │
+├ Core Info ──────────────────────────────────────────────┤ │⣿⣿⣼⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣧⠀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣧⣿⣿⣿                     │
+│version   mihomo v1.19.34                                │ │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣇⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿                     │
+│runtime   up 2h 3m · pid 4242 · 514 rules                │ │up        peak 354.9 KB/s                                 │
+│inbound   mixed :7890                                    │ │⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀                     │
+│api       127.0.0.1:9090                                 │ │⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀                     │
+│test      https://www.gstatic.com/generate_204           │ │⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀                     │
+├ Network Info ───────────────────────────────────────────┤ │⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀                     │
+│egress    108.70.34.33                                   │ │⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀                     │
+│place     CN · Xianyang, Shaanxi                         │ │⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀                     │
+│network   AS4134 Chinanet                                │ │⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀                     │
+│zone      Asia/Shanghai                                  │ │⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀                     │
+│action    (i) refresh                                    │ │⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀                     │
 └─────────────────────────────────────────────────────────┘ └──────────────────────────────────────────────────────────┘
 j/k scroll   1-6 tabs   ? help   q quit
 ```
@@ -48,63 +47,34 @@ j/k scroll   1-6 tabs   ? help   q quit
 
 ---
 
-## 为什么又造一个 Clash 客户端
+## 三条不可让步的设计
 
-先把两个成熟项目读了一遍（clashtui、clash-verge-rev），它们的取舍决定了这个项目的形状：
+**① 内核不属于界面。**
+它以 detach 方式启动（独立进程组 / `DETACHED_PROCESS`），`runtime/core.json` 记下 pid、进程创建时间、api、secret 与配置哈希。下次打开先探活再接管，绝不会起第二个；界面崩了、窗口关了，隧道照旧。
 
-| 关注点 | clashtui | clash-verge-rev | **mihomo-tui** |
-| --- | --- | --- | --- |
-| 形态 | Rust TUI + 系统服务 | Tauri 桌面 + React | **Rust TUI，内核是它的子进程** |
-| 谁启动内核 | TUI 不管，交给 systemd/nssm | Tauri sidecar | **界面自己 spawn，关掉界面它还在** |
-| 订阅元数据 | 只存 dtype，流量只活在内存 | 完整持久化 | **完整持久化（流量/到期/更新间隔）** |
-| 配置生成 | 选中档 + 深合并 | 12 步管线 | **只接管控制面，其余原样保留** |
-| 依赖 | 服务管理器 | WebKit/WebView2 + Node | **一个可执行文件** |
+**② 只碰控制面。**
+订阅 YAML 就是配置本体。程序只写 `mixed-port` / `external-controller` / `secret` / `mode` / `log-level` / `allow-lan`，撞端口时删掉冲突项，其余（`proxies`、`rules`、`dns`、`tun`、`sniffer`）一个字节都不动。改端口不该弄坏你的分流规则。
 
-一句话：**桌面客户端有的控制能力，它都有；桌面客户端背的运行时，它一个都没有。**
+**③ 一个可执行文件。**
+没有 WebView、没有托盘、没有常驻服务、没有 Node 运行时。`cargo build --release` 之后就是一个二进制，拷到任何同架构的机器上直接跑。
 
 ---
 
 ## 特性
 
-### 内核生命周期：关掉窗口，隧道还在
-
-- 内核以 **detach** 方式启动（独立进程组 / `DETACHED_PROCESS`），不是"界面的子进程"
-- `runtime/core.json` 记录 `pid` + 进程创建时间 + api + secret + 配置哈希，下次启动**探活接管**，不会起第二个
-- 进程创建时间用于防 pid 复用误杀：Linux 读 `/proc` 精确到秒、Windows `GetProcessTimes`、macOS `ps -o etime`
-- 接管时从 `GET /configs` 回填 mode / TUN / mixed-port（**以内核为准**），配置漂移在 Home 上提示 `disk newer`
-- 停止：自己起的用句柄，接管来的按 pid 终止并等它真的消失；崩溃的只是界面，内核不受影响
-
-### 配置生成：只碰控制面
-
-订阅内容就是配置本体，程序只改它必须改的：
-
-1. 解析订阅 YAML，必须是 mapping（HTML / base64 节点列表会被明确拒绝）
-2. `port` / `socks-port` / `redir-port` / `tproxy-port` 与 `mixed-port` 撞车时删掉冲突项（否则内核绑不上）
-3. 强制写入 `mixed-port`、`external-controller`、`secret`、`mode`、`log-level`、`allow-lan`
-4. **仅在缺失时**补 `unified-delay`、`ipv6`（`follow` 时一个字都不写）、`profile.store-selected`
-5. `proxies` / `proxy-providers` / `rules` / `dns` / `tun` / `sniffer` 原样保留
-
-写完 `PUT /configs?force=true` 热加载；失败明确提示"重启内核"，绝不假装成功。
-
-### 启动前把坑填好
-
-- **Geo 数据预取**：解析生成后的配置，只在引用 `GEOIP`/`GEOSITE`/`ASN` 规则且本地缺库时才下载，顺序是 jsDelivr 镜像 → GitHub（内核自己只会走 GitHub，国内常常 30 秒后 `can't initial GeoIP` 退出）
-- **端口预检**：spawn 前试绑 `mixed-port` 与 `api-port`，被占用时在界面上说明是哪个端口、去哪改
-- **就绪判定**：轮询 `GET /version` 必须 2xx——401 说明端口上蹲着别人的内核，明确说"端口已被占用且拒绝我们的密钥"，而不是误连
-
 ### 代理与节点
 
 - 左分组（select / url-test / fallback / balance / relay）、右成员，两栏共享外框
-- `o` 三档排序：**订阅原序 / 延迟升序（未测速与超时置底）/ 名称**，切档时光标跟着节点走
-- `.` 或 `Space` 一键跳到"正在使用的节点"
-- `t` 测当前、`T` 测整组（走 `/group/{name}/delay`，url-test 组用它自己的 URL）；延迟按 快/中/慢/失败 着色
-- `/` 过滤（支持中文），四个滚动视图统一保留**四行上下文**
+- `o` 三档排序：**订阅原序 / 延迟升序（未测速与超时置底）/ 名称**，切档时光标跟着节点走，不是跟着行号
+- `.` 或 `Space` 一键跳到「正在使用的节点」
+- `t` 测当前、`T` 测整组（走 `/group/{name}/delay`，url-test 组用它自己的 URL）；延迟按 快 / 中 / 慢 / 失败 着色
+- `/` 过滤（支持中文）；四个滚动视图统一保留**四行上下文**，光标不会贴在视口边缘
 
 ### 订阅
 
 - URL 添加：跟随 302，`content-disposition` 里的文件名直接当名称
-- **本地 YAML 导入**：`a` 也能填文件路径（`~` 会展开），校验后复制进 `profiles/`；`u`/`U` 重新读取源文件
-- 解析 `subscription-userinfo`（上下行/总量/到期）、`profile-update-interval`、`profile-web-page-url`
+- **本地 YAML 导入**：`a` 也能填文件路径（`~` 会展开），校验后复制进 `profiles/`；`u` / `U` 重新读取源文件
+- 解析 `subscription-userinfo`（上下行 / 总量 / 到期）、`profile-update-interval`、`profile-web-page-url`
 - **按机场声明的间隔自动更新**：界面开着时每分钟查一次、一次只下一个，失败按间隔重试而不是每分钟弹一次；daemon 侧每 10 分钟检查，更新后重新生成配置并热重载
 - 到期日按 **UTC** 显示：同一份订阅在任何时区都是同一个日期
 
@@ -112,17 +82,23 @@ j/k scroll   1-6 tabs   ? help   q quit
 
 - 实时连接：目标、节点链、命中规则、上下行、存活时间；`x` 关一个、`X` 全关、`o` 换排序、`Enter` 看完整元数据
 - 内核 stdout/stderr + 应用事件统一进日志页：级别着色、过滤、暂停跟随、`Enter` 整行展开
-- 内核日志写 `logs/core.log`（8 MB 轮转），界面 tail 该文件而不是连 WebSocket
+- 内核日志写 `logs/core.log`（8 MB 轮转），界面 tail 该文件，不引入 WebSocket 依赖
+
+### 启动前把坑填好
+
+- **Geo 数据预取**：解析生成后的配置，只在引用 `GEOIP` / `GEOSITE` / `ASN` 规则且本地缺库时才下载，顺序是 jsDelivr 镜像 → GitHub（内核自己只会走 GitHub，国内常常 30 秒后 `can't initial GeoIP` 退出）
+- **端口预检**：spawn 前试绑 `mixed-port` 与 `api-port`；被占用时在界面上说清是哪个端口、去哪改
+- **就绪判定**：轮询 `GET /version` 必须 2xx —— 401 说明端口上蹲着别人的内核，明确报「端口已被占用且拒绝我们的密钥」，而不是误连
 
 ### 系统代理与 TUN
 
-- **系统代理**：Windows 写注册表 + `InternetSetOptionW` 刷新 WinINET 并回读确认；macOS `networksetup` 逐服务设置 + bypass 域；Linux **两层**——桌面层（GNOME `gsettings` / KDE `kioslaverc`）+ 会话层（`environment.d` 标记块 + `runtime/proxy.env`）。界面显示实际生效的层：`on · 127.0.0.1:7890 (session)`
+- **系统代理**：Windows 写注册表 + `InternetSetOptionW` 刷新 WinINET 并回读确认；macOS `networksetup` 逐服务设置 + bypass 域；Linux **两层** —— 桌面层（GNOME `gsettings` / KDE `kioslaverc`）+ 会话层（`environment.d` 标记块 + `runtime/proxy.env`）。界面显示实际生效的层：`on · 127.0.0.1:7890 (session)`
 - **代理守卫**：定时检查系统代理是否被别的程序改掉，改了就写回
-- **TUN**：先查**内核进程**的权限（Linux 读 `/proc/<pid>/status` 的 capabilities），未提权只提示不动配置；提权后 `PATCH /configs` 并**回读 `tun.enable` 校验**——mihomo 有时接受请求却在内核日志里报设备创建失败
+- **TUN**：先查**内核进程**的权限（Linux 读 `/proc/<pid>/status` 的 capabilities），未提权只提示、不动配置；提权后 `PATCH /configs` 并**回读 `tun.enable` 校验** —— mihomo 有时接受请求却在内核日志里报设备创建失败
 
 ### 三语界面
 
-界面本身支持 **English / 简体中文 / 日本語**，`--lang`、`MIHOMO_TUI_LANG`、`settings.yaml`、系统语言按优先级决定；设置页可运行中切换，立即生效。
+界面本身支持 **English / 简体中文 / 日本語**：`--lang` > `MIHOMO_TUI_LANG` > `settings.yaml` 的 `language` > 系统语言，设置页可运行中切换并立即生效。
 
 ```text
  1 主页  ·  2 代理  ·  3 订阅  ·  4 连接  ·  5 日志  ·  [6 设置]            内核运行
@@ -143,16 +119,16 @@ Enter 打开   i 解释   h/l 卡片   ? 帮助   q 退出
 S コア再起動   Enter 開く   i 説明   ? ヘルプ   q 終了
 ```
 
-- **488 个键 × 3 种语言**，键集合、占位符、空值由测试强制对齐——漏翻一个键，测试直接红
+- **488 个键 × 3 种语言**，键集合、占位符、空值由测试强制对齐 —— 漏翻一个键，测试直接红
 - 新增语言 = 新增一个 `src/i18n/xx.yaml`，不碰 Rust 代码
 - 长文本（设置项的 `i` 解释）按词折行，不是按格硬切
 
-### 选择性可读
+### 可读性
 
 - 选中行三重信号：**强调色 + 加粗 + 光标符**；表单行整行上色，列表行只给名称上色
-- 语义色不被选中覆盖：节点延迟的绿/黄/红、配额告警色在选中行上**只加粗不换色**
-- 只使用 ANSI 命名色，跟随终端配色；**绝不叠加 faint 属性**（深色主题下会把文字压成背景色）
-- `NO_COLOR` / `TERM=dumb` / `--no-color` 退回单色 + 符号，`--ascii` 把边框换成 `+ - |`
+- 语义色不被选中覆盖：节点延迟的绿 / 黄 / 红、配额告警色在选中行上**只加粗、不换色**
+- 只用 ANSI 命名色，跟随终端配色；**绝不叠加 faint 属性**（深色主题下会把文字压成背景色）
+- `NO_COLOR` / `TERM=dumb` / `--no-color` 退回单色 + 符号；`--ascii` 把边框换成 `+ - |`
 - 宽度全部按终端 cell 计算：CJK 组名、`⠿` 盲文波形、`‹ ›` `↑ ↓` 在 60 列下都不会撑破边框
 
 ---
@@ -180,7 +156,7 @@ S コア再起動   Enter 開く   i 説明   ? ヘルプ   q 終了
 
 ### 订阅
 
-`a` 支持订阅 URL **或本地 YAML 路径**；`u`/`U` 更新，本地档会重新读取源文件。
+`a` 支持订阅 URL **或本地 YAML 路径**；`u` / `U` 更新，本地档会重新读取源文件。
 
 ```text
 ┌ profiles · 2 subscriptions ──────────────────────────────────────────────────────────────────────────────────────────┐
@@ -232,7 +208,6 @@ x close   X close all   / filter   o sort   Enter details   ? help   q quit
 │  api secret             817••••••                                                                                    │
 │  allow lan              off                                                                                          │
 │  ipv6                   follow                                                                                       │
-│  delay                  on                                                                                           │
 │  log level              info                                                                                         │
 │  mode                   rule                                                                                         │
 │› dns override           off >                                                                                       ?│
@@ -256,7 +231,7 @@ S restart core   Enter open   i explain   h/l card   j/k row   ? help   q quit
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-编辑文本时**真的把终端光标放到输入位置**（不是画一个假的），下拉列表带标题与强调色边框、被完整夹在视口内。
+编辑文本时**真的把终端光标放到输入位置**（不是画一个假的）；下拉列表带标题与强调色边框，并被完整夹在视口内。
 
 ### 窄终端
 
@@ -269,8 +244,7 @@ S restart core   Enter open   i explain   h/l card   j/k row   ? help   q quit
 │system    (p) proxy on · 127.0.0.1:7890 (desktop)                     │
 │tun       (t) off · needs admin                                       │
 │action    (s) stop · (S) restart                                      │
-└──────────────────────────────────────────────────────────────────────┘
-┌ Subscription ────────────────────────────────────────────────────────┐
+├ Subscription ────────────────────────────────────────────────────────┤
 │profile   机场 A · 专业版 · updated 1h ago                            │
 │quota     14.2G / 100G                                                │
 │          ━━━━━━━───────────────────────────────────────── 14.2%      │
@@ -453,7 +427,7 @@ main ── clap ── Paths / Settings / ProfileStore
 - **MVU**：`App::update(Event) -> Vec<Command>` 是纯状态机，不碰网络与磁盘，所以 336 个单测能用合成事件跑
 - **不阻塞**：所有 I/O 在 controller 的独立任务里，结果以 `Event` 回来；内核或订阅再慢也不会卡住按键
 - **按需重绘**：流量事件（1 Hz）与内核日志只重绘它们所在的页；突发事件合并成一帧
-- **终端生命周期**：raw mode / alternate screen / UTF-8 代码页 / 括号粘贴全部成对进入与恢复，`SIGTERM`/`SIGHUP` 也先恢复终端再退出
+- **终端生命周期**：raw mode / alternate screen / UTF-8 代码页 / 括号粘贴全部成对进入与恢复，`SIGTERM` / `SIGHUP` 也先恢复终端再退出
 
 ### 用到的 mihomo API
 
@@ -469,7 +443,7 @@ main ── clap ── Paths / Settings / ProfileStore
 | PUT | `/configs?force=true` | 热加载生成的配置 |
 | GET / DELETE | `/connections[/{id}]` | 连接列表与关闭 |
 
-所有路径段走 `reqwest::Url` 编码，中文/空格/斜杠的组名不会拼错。
+所有路径段走 `reqwest::Url` 编码，中文 / 空格 / 斜杠的组名不会拼错。
 
 ---
 
@@ -484,12 +458,12 @@ src/i18n/
 ```
 
 - 目录用 `include_str!` **编译期嵌入**，`serde_yaml_ng` 解析一次，零运行时 I/O，零新增依赖
-- 缺键回退英文，再回退键名，并只记一次 `warn!`——缺翻译在截图里一眼能看出来
+- 缺键回退英文，再回退键名，并只记一次 `warn!` —— 缺翻译在截图里一眼能看出来
 - 复数（`2 个节点`）、相对时间（`3 分钟前`）、占位符 `{n}` `{name}` 都有测试守着
 - 测试里语言是 **thread-local**：并行跑测试时切语言不会污染别的断言
 - 加一种语言 = 加一个 YAML + `CATALOGS` 一行；键集合不一致、占位符被吃掉、文本为空，测试立即报错
 
-**有意保持英文**：`tracing` 日志（`logs/app.log`）、`doctor` 的路径/端口/版本、`--help` 的参数名——它们是排查和贴 issue 的共同语言。
+**有意保持英文**：`tracing` 日志（`logs/app.log`）、`doctor` 的路径 / 端口 / 版本、`--help` 的参数名 —— 它们是排查和贴 issue 的共同语言。
 
 ---
 
@@ -517,11 +491,11 @@ cargo build --release --locked
 
 ## 已知限制
 
-- **不做鼠标**：保持键盘唯一路径，避免和终端原生选中/滚动回看冲突。方案（含代价与分期）已写在 [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md)
-- **没有"只复制文字"**：终端选区是格子级的，拖选必然带上边框与补白；绕过它的两条路（接管鼠标 / 整行复制键）在同上的方案里
+- **不做鼠标**：保持键盘唯一路径，避免和终端原生选中 / 滚动回看冲突。方案（含代价与分期）见 [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md)
+- **没有「只复制文字」**：终端选区是格子级的，拖选必然带上边框与补白；绕过它的两条路（接管鼠标 / 整行复制键）在同上的方案里
 - **TUN 需要管理员权限**：Windows 还需 `wintun.dll` 与内核同目录；Linux 认 root 或 `setcap cap_net_admin,cap_net_raw+ep`；macOS 需 `sudo`
 - **出口 IP 依赖第三方服务**：默认 `ipinfo.io`，请求经本机代理发出；可关或换地址
-- **订阅凭据是明文**：与 Clash / Clash Verge 一致，`profiles/` 里就是节点密码，注意文件权限
+- **订阅凭据是明文**：`profiles/` 里就是节点密码，注意文件权限
 - **不做单实例锁**：第二个进程按 `core.json` 接管同一个内核；没有记录的陌生内核只能只读接管
 - **界面视图状态不持久化**：页签、光标、过滤条件重开回默认（代理状态由内核持有，不受影响）
 - **极少数终端**（winpty / 旧 conhost 转发）报出的尺寸与实际窗口不符，可能错位；Windows Terminal、iTerm2、Kitty、Alacritty、GNOME Terminal 均正常
@@ -532,7 +506,7 @@ cargo build --release --locked
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/AUTOSTART.md](docs/AUTOSTART.md) | 开机自启：systemd user unit / Windows 计划任务 / launchd，`daemon` 子命令的退出码契约 |
+| [docs/AUTOSTART.md](docs/AUTOSTART.md) | 开机自启：systemd user unit / Windows 计划任务 / launchd，`daemon` 的退出码契约 |
 | [docs/LINUX-TESTING.md](docs/LINUX-TESTING.md) | Linux 上逐项验证系统代理、TUN、内核接管 |
 | [docs/RELEASING.md](docs/RELEASING.md) | 打包脚本、CI 矩阵、发布检查清单 |
 | [docs/screenshots.txt](docs/screenshots.txt) | 全部界面帧（由示例程序生成） |
