@@ -1,0 +1,283 @@
+
+### Proxies
+
+```text
+ mihomo-tui  · running · mihomo v1.19.34 · api 127.0.0.1:9090 · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s            
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings                                        
+┌ proxies ─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│groups · 5                        │节点选择 · select                                                          6 nodes │
+│节点选择                   select │● 香港 01 · 专线 IPLC                                           Vmess     38 ms    │
+│自动选择                 url-test │  日本 02 · 大阪                                                Trojan    96 ms    │
+│故障转移                 fallback │  新加坡 03                                                     Hysteria2 512 ms   │
+│负载均衡                  balance │  DIRECT                                                        Direct    -        │
+│GLOBAL                     select │  REJECT                                                        Reject    -        │
+│                                  │  自动选择                                                      group     38 ms    │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+Enter select   t test   T test group   / filter   m mode   ? help   q quit                                              
+```
+
+### Profiles
+
+```text
+ mihomo-tui  · running · mihomo v1.19.34 · api 127.0.0.1:9090 · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s            
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings                                        
+┌ profiles · 2 subscriptions ──────────────────────────────────────────────────────────────────────────────────────────┐
+│   NAME                                                       HOST                 UPDATED    TRAFFIC       EXPIRES   │
+│●  机场 A · 专业版                                            sub.rmain.example    1h ago     14.2G/100G    2030-03-18│
+│   机场 B · 备用                                              sub.rbackup.example  3d ago     1.3G/-        -         │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└ profiles: ~/.config/mihomo-tui/profiles ─────────────────────────────────────────────────────────────────────────────┘
+Enter apply   a add   u update   U update all   d delete   ? help   q quit                                              
+```
+
+### Connections
+
+```text
+ mihomo-tui  · running · mihomo v1.19.34 · api 127.0.0.1:9090 · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s            
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings                                        
+┌ connections · 3 active ──────────────────────────────────────────────────────────────────────────────────────────────┐
+│sort: time · 3 connections                                                                                            │
+│HOST                                                    CHAIN                RULE           UP        DOWN      AGE   │
+│api.github.com:443                                      节点选择 → DIRECT    GeoIP          23.4 KB   117.2 KB  42s   │
+│rr3---sn-4g5e6nez.googlevideo.com:443                   节点选择 → 香港 01 … MATCH          625.0 KB  9.0 MB    12m   │
+│chat.openai.com:443                                     自动选择 → 日本 02 … RuleSet        62.5 KB   410.2 KB  2h    │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+x close   X close all   / filter   o sort   Enter details   ? help   q quit                                             
+```
+
+### Logs
+
+```text
+ mihomo-tui  · running · mihomo v1.19.34 · api 127.0.0.1:9090 · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s            
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings                                        
+┌ logs · 7 lines · follow ✓ ───────────────────────────────────────────────────────────────────────────────────────────┐
+│following the tail · 7 lines visible                                                                                  │
+│19:28:08 INF app starting ~/.config/mihomo-tui/bin/mihomo                                                             │
+│19:28:08 INF core Start initial configuration in progress                                                             │
+│19:28:08 INF core RESTful API listening at: 127.0.0.1:9090                                                            │
+│19:28:08 INF core Mixed(http+socks) proxy listening at: 127.0.0.1:7890                                                │
+│19:28:08 WRN core It is recommended to use HTTPS for group.url                                                        │
+│19:28:08 INF core [TCP] 127.0.0.1:52344 --> api.github.com:443 match GeoIP(DIRECT) using DIRECT                       │
+│19:28:08 ERR core [TCP] dial 日本 02 · 大阪 (match RuleSet) failed: i/o timeout                                       │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└ app log: ~/.config/mihomo-tui/logs/app.log ──────────────────────────────────────────────────────────────────────────┘
+f follow   / filter   c clear   j k scroll   ? help   q quit                                                            
+```
+
+### Settings
+
+```text
+ mihomo-tui  · running · mihomo v1.19.34 · api 127.0.0.1:9090 · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s            
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings                                        
+┌ settings ────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│core path                (auto)                                                                                       │
+│mixed port               7890                                                                                         │
+│api address              127.0.0.1:9090                                                                               │
+│api secret               55e••••••                                                                                    │
+│mode                     rule                                                                                         │
+│log level                info                                                                                         │
+│allow lan                off                                                                                          │
+│test url                 https://www.gstatic.com/generate_204                                                         │
+│test timeout (ms)        5000                                                                                         │
+│unified delay            on                                                                                           │
+│tun mode                 off                                                                                          │
+│ip lookup                on                                                                                           │
+│ip lookup url            https://ipinfo.io/json                                                                       │
+│subscription user-agent  clash.meta/v1.19.34                                                                          │
+│download via core        off                                                                                          │
+│auto start core          on                                                                                           │
+│stop core on exit        off                                                                                          │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│press S to restart the core                                                                                           │
+└ changes are saved immediately · core settings apply on the next start ───────────────────────────────────────────────┘
+Enter edit   j k move   ? help   q quit                                                                                 
+```
+
+### Home (wide, two columns)
+
+```text
+ mihomo-tui  · running · mihomo v1.19.34 · api 127.0.0.1:9090 · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s            
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings                                        
+┌─ core ───────────────────────────────────────────────────┬─ traffic ─────────────────────────────────────────────────┐
+│status    running  mihomo v1.19.34                        │now       ↓ 4.3 MB/s   ↑ 48.0 KB/s                         │
+│runtime   up 2h 3m · pid 4242 · 514 rules                 │session   ↓ 9.0 GB · ↑ 240.0 MB · 3 conns · 33.0 MB mem    │
+│mode      [rule]  global  direct  (M)                     │down      peak 5.2 MB/s                                    │
+│(S) stop · (R) restart                                    │⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣾⠀⠀⠀⠀⠀⠀⠀⠀⠀          │
+│inbound   mixed :7890                                     │⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣤⣶⣤⣀⠀⠀⠀⠀⠀⠀⠀⢀⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀          │
+│api       127.0.0.1:9090                                  │⠀⠀⠀⠀⠀⠀⠀⠀⣠⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⠀⣼⣿⣴⣾⣷⣦⡀⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⣿⣿⣄⠀⠀⠀⠀⠀⠀⠀⠀          │
+│test      https://www.gstatic.com/generate_204            │⠀⠀⠀⠀⠀⢰⠀⣰⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣄⠀⠀⠀⠀⠀⠀⣸⣿⣿⣿⣿⣿⣦⠀⠀⠀⠀⠀⠀⡇          │
+│root      ~/.config/mihomo-tui                            │⡄⠀⠀⠀⠀⣾⢰⣿⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀⠀⢀⣿⣿⣿⣿⣿⣿⣿⣿⣿⣆⠀⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣧⠀⠀⠀⠀⢸⣇          │
+├─ network ────────────────────────────────────────────────┤⣿⡄⠀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡀⠀⠀⠀⣸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣧⠀⠀⢀⣿⣿⣿⣿⣿⣿⣿⣿⣿⣧⠀⠀⠀⣿⣿          │
+│(P) system proxy  on · 127.0.0.1:7890                     │⣿⣿⡄⠀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⠀⠀⢠⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⣼⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣇⠀⢸⣿⣿          │
+│(T) tun mode      off · needs admin                       │⣿⣿⣿⣸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣇⠀⣼⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣆⣿⣿⣿          │
+│listen    mixed :7890 · api 127.0.0.1:9090                │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣇⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿          │
+│allow lan off                                             │⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿          │
+├─ subscription ───────────────────────────────────────────┤up        peak 354.9 KB/s                                  │
+│profile   机场 A · 专业版 · updated 1h ago                │⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀          │
+│quota     14.2 GB / 100.0 GB █░░░░░░░░░ 14%               │⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀          │
+│expires   2030-03-18 · 1207 days   (U) update             │⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀          │
+│host      sub.Rmain.example                               │⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀          │
+├─ ip ─────────────────────────────────────────────────────┤⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀          │
+│egress    108.70.34.33                                    │⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀          │
+│place     CN · Xianyang, Shaanxi                          │⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀⠀⣾⣿⣿⡇⠀⢰⣿⣿⣿⠀          │
+│network   AS4134 Chinanet                                 │⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀⢰⣿⣿⣿⡇⠀⣾⣿⣿⣿⠀          │
+│zone      Asia/Shanghai                                   │⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀⣾⣿⣿⣿⡇⢰⣿⣿⣿⣿⠀          │
+│(I) refresh                                               │⣿⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰⣿⣿⣿⣿⡇⣾⣿⣿⣿⣿⢰          │
+│source    https://ipinfo.io/json                          │⣿⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾⣿⣿⣿⣿⣷⣿⣿⣿⣿⣿⣾          │
+└──────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────┘
+j/k scroll   1-6 tabs   ? help   q quit                                                                                 
+```
+
+### Home at 72 columns (one column, scrolls)
+
+```text
+ mihomo-tui  · running · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s   
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 
+┌─ core ───────────────────────────────────────────────────────────────┐
+│status    running  mihomo v1.19.34                                    │
+│runtime   up 2h 3m · pid 4242 · 514 rules                             │
+│mode      [rule]  global  direct  (M)                                 │
+│(S) stop · (R) restart                                                │
+│inbound   mixed :7890                                                 │
+│api       127.0.0.1:9090                                              │
+├─ network ────────────────────────────────────────────────────────────┤
+│(P) system proxy  on · 127.0.0.1:7890                                 │
+│(T) tun mode      off · needs admin                                   │
+│listen    mixed :7890 · api 127.0.0.1:9090                            │
+├─ subscription ───────────────────────────────────────────────────────┤
+│profile   机场 A · 专业版 · updated 1h ago                            │
+│quota     14.2 GB / 100.0 GB █░░░░░░░░░ 14%                           │
+│expires   2030-03-18 · 1207 days   (U) update                         │
+├─ ip ─────────────────────────────────────────────────────────────────┤
+│egress    108.70.34.33                                                │
+│place     CN · Xianyang, Shaanxi                                      │
+                                                                   ↓ 0% 
+j/k scroll   1-6 tabs   ? help   q quit                                 
+```
+
+### Proxies at 72 columns (single pane)
+
+```text
+ mihomo-tui  · running · mode rule · sys on · ↑ 48.0 KB/s  ↓ 4.3 MB/s   
+ 1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 
+┌ proxies ─────────────────────────────────────────────────────────────┐
+│groups · 5                                                            │
+│节点选择                                                       select │
+│自动选择                                                     url-test │
+│故障转移                                                     fallback │
+│负载均衡                                                      balance │
+│GLOBAL                                                         select │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+│                                                                      │
+└──────────────────────────────────────────────────────────────────────┘
+Enter select   t test   T test group   / filter   ? help   q quit       
+```
+
+### Too small (52×14)
+
+```text
+                                                    
+                                                    
+                                                    
+                                                    
+                 Terminal too small                 
+                                                    
+         needs 60×16 cells · window is 52×14        
+                                                    
+        resize the window, or press q to quit       
+                                                    
+                                                    
+                                                    
+                                                    
+                                                    
+```

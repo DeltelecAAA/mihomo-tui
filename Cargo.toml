@@ -1,0 +1,69 @@
+[package]
+name = "mihomo-tui"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "A Clash-like terminal UI for the mihomo (Clash.Meta) core: subscription, proxy control and node selection"
+license = "MIT"
+readme = "README.md"
+keywords = ["tui", "clash", "mihomo", "proxy", "terminal"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "mihomo-tui"
+path = "src/main.rs"
+
+# The same program as a GUI-subsystem executable, so Task Scheduler can start it
+# at login without a console window flashing. Registered by `start at login`.
+[[bin]]
+name = "mihomo-tui-daemon"
+path = "src/bin/mihomo-tui-daemon.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+fastrand = "2"
+ratatui = "0.30"
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "rustls-tls",
+    "gzip",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml_ng = "0.10"
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "time",
+    "sync",
+    "process",
+    "fs",
+    "io-util",
+    "signal",
+] }
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Networking_WinInet",
+    "Win32_Security",
+    "Win32_System_Console",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+winreg = "0.56"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["net"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

@@ -1,0 +1,8 @@
+# 跨平台：仓库里统一用 LF，避免 Windows 上 checkout 成 CRLF 后
+# `cargo fmt --check` 在 CI 的 windows-latest 上误报。
+* text=auto eol=lf
+
+# 二进制
+*.png binary
+*.ico binary
+*.exe binary

@@ -1,0 +1,14 @@
+/target
+/.dev
+*.log
+
+# 本地运行状态（默认在 %APPDATA%，但 `--config-dir .` 会落在仓库里）
+/runtime
+/profiles
+/logs
+/settings.yaml
+/diagnostics.txt
+
+# 打包产物
+/dist/*.zip
+/dist/*.tar.gz
