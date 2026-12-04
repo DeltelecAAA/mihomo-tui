@@ -673,17 +673,17 @@ pub fn humanize_age(seconds: i64) -> String {
     }
 }
 
-/// Format a unix timestamp as a local date.
+/// Format a unix timestamp as a UTC date.
+///
+/// UTC on purpose: a provider's `expire` is one absolute instant, so rendering
+/// it in local time showed a different date on different machines — and made the
+/// frame tests depend on the runner's timezone.
 pub fn format_date(seconds: i64) -> String {
     if seconds <= 0 {
         return "-".to_string();
     }
     chrono::DateTime::from_timestamp(seconds, 0)
-        .map(|utc| {
-            utc.with_timezone(&chrono::Local)
-                .format("%Y-%m-%d")
-                .to_string()
-        })
+        .map(|utc| utc.format("%Y-%m-%d").to_string())
         .unwrap_or_else(|| "-".to_string())
 }
 

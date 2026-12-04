@@ -20,7 +20,7 @@
 ┌ network ────────────────────────────────────────────────┐ ┌ subscription ────────────────────────────────────────────┐
 │(P) system proxy  on · 127.0.0.1:7890                    │ │profile   机场 A · 专业版 · updated 1h ago                │
 │(T) tun mode      off · needs admin                      │ │quota     14.2 GB / 100.0 GB █░░░░░░░░░ 14%               │
-│listen    mixed :7890 · api 127.0.0.1:9090 · lan off     │ │expires   2030-03-18 · 1209 days left   (U) update        │
+│listen    mixed :7890 · api 127.0.0.1:9090 · lan off     │ │expires   2030-03-17 · 1209 days left   (U) update        │
 ```
 - **不阻塞**：界面只负责画和按键，所有网络、磁盘、子进程都在另一个任务里；内核或订阅再慢也不会卡住终端。
 - **单文件二进制**：`cargo build --release` 之后只有一个可执行文件，没有 WebView、没有托盘、没有服务。
@@ -147,7 +147,7 @@ btop 式的图块布局：面板**共享边框**——相邻面板之间只有�
 ├─ subscription ───────────────────────────────────────────┤up        peak 354.9 KB/s                                  │
 │profile   机场 A · 专业版 · updated 1h ago                │⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀          │
 │quota     14.2 GB / 100.0 GB █░░░░░░░░░ 14%               │⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀          │
-│expires   2030-03-18 · 1209 days   (U) update             │⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀          │
+│expires   2030-03-17 · 1209 days   (U) update             │⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀          │
 │host      sub.Rmain.example                               │⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀          │
 ├─ ip ─────────────────────────────────────────────────────┤⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀          │
 │egress    108.70.34.33                                    │⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀          │
@@ -179,7 +179,7 @@ j/k scroll   1-6 tabs   ? help   q quit
 ├─ subscription ───────────────────────────────────────────────────────┤
 │profile   机场 A · 专业版 · updated 1h ago                            │
 │quota     14.2 GB / 100.0 GB █░░░░░░░░░ 14%                           │
-│expires   2030-03-18 · 1209 days   (U) update                         │
+│expires   2030-03-17 · 1209 days   (U) update                         │
 ├─ ip ─────────────────────────────────────────────────────────────────┤
 │egress    108.70.34.33                                                │
 │place     CN · Xianyang, Shaanxi                                      │
@@ -235,7 +235,7 @@ Enter select   t test   T test group   / filter   m mode   ? help   q quit
  1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings
 ┌ profiles · 2 subscriptions ──────────────────────────────────────────────────────────────────────────────────────────┐
 │   NAME                                                       HOST                 UPDATED    TRAFFIC       EXPIRES   │
-│●  机场 A · 专业版                                            sub.rmain.example    1h ago     14.2G/100G    2030-03-18│
+│●  机场 A · 专业版                                            sub.rmain.example    1h ago     14.2G/100G    2030-03-17│
 │   机场 B · 备用                                              sub.rbackup.example  3d ago     1.3G/-        -         │
 │                                                                                                                      │
 │                                                                                                                      │
@@ -712,6 +712,7 @@ e2e complete
 ## 十、License
 
 MIT。
+
 
 
 

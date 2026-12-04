@@ -237,7 +237,8 @@ fn profiles_tab_renders_with_quota_and_expiry() {
     assert!(screen.contains("profiles · 2 subscriptions"), "{screen}");
     assert!(screen.contains("示例订阅"), "{screen}");
     assert!(screen.contains("13.0G/100G"), "{screen}");
-    assert!(screen.contains("2030-03-18"), "{screen}");
+    // Expiry is rendered in UTC, so this date is the same on every runner.
+    assert!(screen.contains("2030-03-17"), "{screen}");
 }
 
 #[test]
@@ -326,10 +327,7 @@ fn home_shows_the_controls_and_their_keys() {
     assert!(screen.contains("514 rules"), "{screen}");
     assert!(screen.contains("108.70.34.33"), "{screen}");
     assert!(screen.contains("AS4134 Chinanet"), "{screen}");
-    assert!(
-        screen.contains("2030-03-18") || screen.contains("2027-03-18"),
-        "{screen}"
-    );
+    assert!(screen.contains("2030-03-17"), "{screen}");
     // The chart is a braille dot matrix with a zero axis at the bottom.
     assert!(
         screen

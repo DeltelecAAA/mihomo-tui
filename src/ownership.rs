@@ -288,8 +288,11 @@ mod imp {
 
     /// Parse `ps -o etime=` — `[[dd-]hh:]mm:ss`, e.g. `3-04:05:06`, `04:05:06`
     /// or `05:06`.
+    ///
+    /// `pub(super)` so the test below can pin the parser on its own: it only
+    /// exists on macOS, where the fallback path is otherwise hard to exercise.
     #[cfg(not(target_os = "linux"))]
-    fn parse_etime(text: &str) -> Option<u64> {
+    pub(super) fn parse_etime(text: &str) -> Option<u64> {
         let text = text.trim();
         if text.is_empty() {
             return None;

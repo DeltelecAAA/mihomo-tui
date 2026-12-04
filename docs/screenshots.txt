@@ -41,7 +41,7 @@ Enter select   t test   T test group   / filter   m mode   ? help   q quit
  1 Home  ·  2 Proxies  ·  3 Profiles  ·  4 Connections  ·  5 Logs  ·  6 Settings                                        
 ┌ profiles · 2 subscriptions ──────────────────────────────────────────────────────────────────────────────────────────┐
 │   NAME                                                       HOST                 UPDATED    TRAFFIC       EXPIRES   │
-│●  机场 A · 专业版                                            sub.rmain.example    1h ago     14.2G/100G    2030-03-18│
+│●  机场 A · 专业版                                            sub.rmain.example    1h ago     14.2G/100G    2030-03-17│
 │   机场 B · 备用                                              sub.rbackup.example  3d ago     1.3G/-        -         │
 │                                                                                                                      │
 │                                                                                                                      │
@@ -196,7 +196,7 @@ Enter edit   j k move   ? help   q quit
 ├─ subscription ───────────────────────────────────────────┤up        peak 354.9 KB/s                                  │
 │profile   机场 A · 专业版 · updated 1h ago                │⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⢸⠀          │
 │quota     14.2 GB / 100.0 GB █░░░░░░░░░ 14%               │⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⣿⠀          │
-│expires   2030-03-18 · 1207 days   (U) update             │⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀          │
+│expires   2030-03-17 · 1207 days   (U) update             │⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀⠀⠀⠀⣿⡇⠀⠀⠀⢸⣿⠀          │
 │host      sub.Rmain.example                               │⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀⠀⠀⢸⣿⡇⠀⠀⠀⣿⣿⠀          │
 ├─ ip ─────────────────────────────────────────────────────┤⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀⠀⠀⣿⣿⡇⠀⠀⢸⣿⣿⠀          │
 │egress    108.70.34.33                                    │⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀⠀⢸⣿⣿⡇⠀⠀⣿⣿⣿⠀          │
@@ -228,7 +228,7 @@ j/k scroll   1-6 tabs   ? help   q quit
 ├─ subscription ───────────────────────────────────────────────────────┤
 │profile   机场 A · 专业版 · updated 1h ago                            │
 │quota     14.2 GB / 100.0 GB █░░░░░░░░░ 14%                           │
-│expires   2030-03-18 · 1207 days   (U) update                         │
+│expires   2030-03-17 · 1207 days   (U) update                         │
 ├─ ip ─────────────────────────────────────────────────────────────────┤
 │egress    108.70.34.33                                                │
 │place     CN · Xianyang, Shaanxi                                      │
@@ -281,3 +281,4 @@ Enter select   t test   T test group   / filter   ? help   q quit
                                                     
                                                     
 ```
+

@@ -438,8 +438,10 @@ mod imp {
             return Err(anyhow!("no network service found"));
         }
         // The same bypass list the other platforms get; networksetup takes one
-        // argument per domain.
-        let bypass: Vec<&str> = super::bypass_list().split(',').collect();
+        // argument per domain. The `String` is bound first: `split` borrows from
+        // it, so collecting straight out of a temporary does not compile.
+        let bypass_list = super::bypass_list();
+        let bypass: Vec<&str> = bypass_list.split(',').collect();
         for service in &services {
             run(&["-setwebproxy", service, host, &port_text]).await?;
             run(&["-setsecurewebproxy", service, host, &port_text]).await?;
