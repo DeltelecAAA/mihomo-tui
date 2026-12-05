@@ -1,6 +1,6 @@
 [package]
 name = "mihomo-tui"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.85"
 description = "A Clash-like terminal UI for the mihomo (Clash.Meta) core: subscription, proxy control and node selection"
@@ -67,3 +67,4 @@ tokio = { version = "1", features = ["net"] }
 opt-level = 3
 lto = "thin"
 strip = true
+
