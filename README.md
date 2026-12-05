@@ -377,8 +377,10 @@ mihomo-tui doctor                   # 环境体检（内核/端口/geo/订阅/AP
 └── bin/mihomo             可选：内核放这里就不用配 PATH
 ```
 
-配置目录优先级：`--config-dir` > `MIHOMO_TUI_CONFIG_DIR` > 平台默认
+配置目录优先级：`--config-dir` > `MIHOMO_TUI_CONFIG_DIR` > **便携标记** > 平台默认
 （Windows `%APPDATA%\mihomo-tui`；macOS `~/Library/Application Support/mihomo-tui`；其他 `$XDG_CONFIG_HOME/mihomo-tui`）。
+
+**便携模式**：在可执行文件旁边放一个名为 `portable` 的空文件（`portable.txt` 也认），配置就会落在同目录的 `data\` 里，而不是 `%APPDATA%`。解压即用、删掉 `data\` 即重置，适合放在 U 盘或做隔离测试。
 
 ```yaml
 core_path: null                 # null = 自动查找
@@ -520,3 +522,4 @@ cargo build --release --locked
 ## License
 
 MIT。mihomo 内核由 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 提供，遵循其自身许可。
+

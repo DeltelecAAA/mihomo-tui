@@ -37,14 +37,21 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// Resolve the layout. Precedence: explicit flag, `MIHOMO_TUI_CONFIG_DIR`,
-    /// then the platform default.
+    /// Resolve the layout.
+    ///
+    /// Precedence: explicit flag, `MIHOMO_TUI_CONFIG_DIR`, a portable marker
+    /// next to the binary, then the platform default. The marker sits below the
+    /// two explicit overrides because those are per-invocation, while the marker
+    /// describes *this copy* of the program.
     pub fn resolve(explicit: Option<&Path>) -> Result<Self> {
         let root = match explicit {
             Some(path) => absolutize(path)?,
             None => match std::env::var_os(CONFIG_DIR_ENV) {
                 Some(value) if !value.is_empty() => absolutize(Path::new(&value))?,
-                _ => platform_root()?,
+                _ => match portable_root() {
+                    Some(root) => root,
+                    None => platform_root()?,
+                },
             },
         };
         Ok(Self::with_root(root))
@@ -199,6 +206,28 @@ pub fn bundled_core_candidates(root: &Path) -> Vec<PathBuf> {
     candidates
 }
 
+/// Name of the marker file that makes an installation portable.
+///
+/// A copy of the program with a file called `portable` (or `portable.txt`) next
+/// to the binary keeps its settings, subscriptions and runtime config in `data/`
+/// beside it, instead of the platform directory. That is what makes "unzip and
+/// double-click" behave the way people expect, and it costs a stray `data/`
+/// directory nothing when the marker is absent.
+pub const PORTABLE_MARKER: &str = "portable";
+
+/// The portable config directory, when this copy is marked as portable.
+fn portable_root() -> Option<PathBuf> {
+    portable_root_from(std::env::current_exe().ok()?.parent()?)
+}
+
+/// The marker rule on its own, so it can be tested without moving the binary.
+fn portable_root_from(dir: &Path) -> Option<PathBuf> {
+    let marked = [PORTABLE_MARKER, "portable.txt"]
+        .iter()
+        .any(|name| dir.join(name).is_file());
+    marked.then(|| dir.join("data"))
+}
+
 /// Read a file, returning `None` when it does not exist.
 pub fn read_optional(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
@@ -256,6 +285,29 @@ mod tests {
         let base = std::env::current_dir().unwrap();
         let resolved = absolutize(Path::new("a/./b/../c")).unwrap();
         assert_eq!(resolved, base.join("a").join("c"));
+    }
+
+    #[test]
+    fn a_portable_marker_moves_the_config_next_to_the_binary() {
+        let plain = tempfile::tempdir().unwrap();
+        assert_eq!(portable_root_from(plain.path()), None);
+
+        let marked = tempfile::tempdir().unwrap();
+        std::fs::write(marked.path().join(PORTABLE_MARKER), b"").unwrap();
+        assert_eq!(
+            portable_root_from(marked.path()),
+            Some(marked.path().join("data"))
+        );
+
+        // `portable.txt` is accepted as well: a text editor on Windows cannot
+        // easily create an extensionless file, and renaming it should not
+        // silently turn the portability off.
+        let renamed = tempfile::tempdir().unwrap();
+        std::fs::write(renamed.path().join("portable.txt"), b"").unwrap();
+        assert_eq!(
+            portable_root_from(renamed.path()),
+            Some(renamed.path().join("data"))
+        );
     }
 
     #[test]

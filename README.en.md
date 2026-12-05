@@ -377,8 +377,10 @@ mihomo-tui doctor                   # environment check (core/ports/geo/subscrip
 └── bin/mihomo             optional: keeps the core off your PATH
 ```
 
-Config directory precedence: `--config-dir` > `MIHOMO_TUI_CONFIG_DIR` > the platform default
+Config directory precedence: `--config-dir` > `MIHOMO_TUI_CONFIG_DIR` > **portable marker** > the platform default
 (`%APPDATA%\mihomo-tui` on Windows, `~/Library/Application Support/mihomo-tui` on macOS, `$XDG_CONFIG_HOME/mihomo-tui` otherwise).
+
+**Portable mode**: drop an empty file named `portable` (`portable.txt` works too) next to the binary and the config lives in `data/` beside it instead of `%APPDATA%`. Unpack and run, delete `data/` to reset — handy on a USB stick or for an isolated test.
 
 ```yaml
 core_path: null                 # null = look it up
@@ -520,3 +522,4 @@ The platform-specific code really is compiled: the `networksetup` branch behind 
 ## License
 
 MIT. The mihomo core is [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) under its own license.
+

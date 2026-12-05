@@ -377,8 +377,10 @@ mihomo-tui doctor                   # 環境チェック（コア/ポート/geo/
 └── bin/mihomo             任意：ここに置けば PATH 設定が不要
 ```
 
-設定ディレクトリの優先順位：`--config-dir` > `MIHOMO_TUI_CONFIG_DIR` > プラットフォーム既定
+設定ディレクトリの優先順位：`--config-dir` > `MIHOMO_TUI_CONFIG_DIR` > **ポータブルマーカー** > プラットフォーム既定
 （Windows `%APPDATA%\mihomo-tui`、macOS `~/Library/Application Support/mihomo-tui`、その他 `$XDG_CONFIG_HOME/mihomo-tui`）。
+
+**ポータブルモード**：実行ファイルの隣に `portable`（`portable.txt` でも可）という空ファイルを置くと、設定は `%APPDATA%` ではなく同じディレクトリの `data/` に保存されます。展開してそのまま実行、`data/` を消せば初期化 —— USB メモリや隔離した検証に向いています。
 
 ```yaml
 core_path: null                 # null = 自動探索
@@ -520,3 +522,4 @@ cargo build --release --locked
 ## License
 
 MIT。mihomo コアは [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) が自身のライセンスで提供しています。
+
