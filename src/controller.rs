@@ -320,7 +320,7 @@ impl Controller {
             ),
         };
         self.send(Event::Info {
-            title: "runtime config".into(),
+            title: crate::i18n::t("dialog.runtime_config.title").into(),
             body,
         });
     }

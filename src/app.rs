@@ -1140,17 +1140,17 @@ impl App {
         let body = if self.core_active() {
             if self.settings.stop_core_on_exit {
                 // `stop core on exit` only applies to a core this window started.
-                "The core is running. One started by this window stops on exit; one started elsewhere keeps running."
+                crate::i18n::t("dialog.quit.core_stops")
             } else {
-                "The core is running and will keep running after exit."
+                crate::i18n::t("dialog.quit.core_keeps")
             }
         } else {
-            "Quit mihomo-tui?"
+            crate::i18n::t("dialog.quit.body")
         };
         self.overlay = Some(Overlay::Confirm(ConfirmDialog {
-            title: "Quit".into(),
+            title: crate::i18n::t("dialog.quit.title").into(),
             body: body.into(),
-            confirm_label: "quit".into(),
+            confirm_label: crate::i18n::t("dialog.quit.label").into(),
             action: ConfirmAction::Quit,
         }));
         Vec::new()
@@ -1574,8 +1574,8 @@ impl App {
             },
             KeyCode::Char('a') => {
                 self.overlay = Some(Overlay::Input(InputDialog {
-                    title: "Add subscription".into(),
-                    hint: "subscription URL, or the path of a local YAML file".into(),
+                    title: crate::i18n::t("dialog.add.title").into(),
+                    hint: crate::i18n::t("dialog.add.hint").into(),
                     input: TextInput::new(""),
                     purpose: InputPurpose::AddSubscription,
                     secret: false,
@@ -1592,12 +1592,9 @@ impl App {
             KeyCode::Char('d') => match self.profiles.current() {
                 Some(profile) => {
                     self.overlay = Some(Overlay::Confirm(ConfirmDialog {
-                        title: "Delete profile".into(),
-                        body: format!(
-                            "Delete \"{}\"? The downloaded config is removed.",
-                            profile.name
-                        ),
-                        confirm_label: "delete".into(),
+                        title: crate::i18n::t("dialog.delete.title").into(),
+                        body: crate::i18n::t_args("dialog.delete.body", &[("name", &profile.name)]),
+                        confirm_label: crate::i18n::t("dialog.delete.label").into(),
                         action: ConfirmAction::DeleteProfile(profile.uid.clone()),
                     }));
                     Vec::new()
@@ -1607,8 +1604,8 @@ impl App {
             KeyCode::Char('R') => match self.profiles.current() {
                 Some(profile) => {
                     self.overlay = Some(Overlay::Input(InputDialog {
-                        title: "Rename profile".into(),
-                        hint: "display name".into(),
+                        title: crate::i18n::t("dialog.rename.title").into(),
+                        hint: crate::i18n::t("dialog.rename.hint").into(),
                         input: TextInput::new(profile.name.clone()),
                         purpose: InputPurpose::RenameProfile(profile.uid.clone()),
                         secret: false,
@@ -1678,9 +1675,9 @@ impl App {
             }
             KeyCode::Char('X') => {
                 self.overlay = Some(Overlay::Confirm(ConfirmDialog {
-                    title: "Close connections".into(),
-                    body: "Close all active connections?".into(),
-                    confirm_label: "close all".into(),
+                    title: crate::i18n::t("dialog.close_all.title").into(),
+                    body: crate::i18n::t("dialog.close_all.body").into(),
+                    confirm_label: crate::i18n::t("dialog.close_all.label").into(),
                     action: ConfirmAction::CloseAllConnections,
                 }));
                 Vec::new()
@@ -1693,29 +1690,52 @@ impl App {
             KeyCode::Enter => {
                 if let Some(connection) = self.visible_connections().get(self.connections.cursor())
                 {
-                    let body = format!(
-                        "target      {}\nnetwork     {} {}\nsource      {}:{}\nnode        {}\nchain       {}\nrule        {} {}\nprocess     {}\nupload      {}\ndownload    {}\nstarted     {}\nid          {}",
-                        connection.target(),
-                        connection.metadata.network,
-                        connection.metadata.kind,
-                        connection.metadata.source_ip,
-                        connection.metadata.source_port,
-                        connection.node(),
-                        connection.chain(),
-                        connection.rule,
-                        connection.rule_payload,
-                        if connection.process().is_empty() {
-                            "-"
-                        } else {
-                            connection.process()
-                        },
-                        crate::model::humanize_bytes(connection.upload),
-                        crate::model::humanize_bytes(connection.download),
-                        connection.start,
-                        connection.id,
-                    );
+                    let process = if connection.process().is_empty() {
+                        "-".to_string()
+                    } else {
+                        connection.process().to_string()
+                    };
+                    let rows = [
+                        ("dialog.conn.target", connection.target()),
+                        (
+                            "dialog.conn.network",
+                            format!(
+                                "{} {}",
+                                connection.metadata.network, connection.metadata.kind
+                            ),
+                        ),
+                        (
+                            "dialog.conn.source",
+                            format!(
+                                "{}:{}",
+                                connection.metadata.source_ip, connection.metadata.source_port
+                            ),
+                        ),
+                        ("dialog.conn.node", connection.node().to_string()),
+                        ("dialog.conn.chain", connection.chain()),
+                        (
+                            "dialog.conn.rule",
+                            format!("{} {}", connection.rule, connection.rule_payload),
+                        ),
+                        ("dialog.conn.process", process),
+                        (
+                            "dialog.conn.upload",
+                            crate::model::humanize_bytes(connection.upload),
+                        ),
+                        (
+                            "dialog.conn.download",
+                            crate::model::humanize_bytes(connection.download),
+                        ),
+                        ("dialog.conn.started", connection.start.to_string()),
+                        ("dialog.conn.id", connection.id.clone()),
+                    ];
+                    let body = rows
+                        .iter()
+                        .map(|(key, value)| info_line(crate::i18n::t(key), 12, value))
+                        .collect::<Vec<_>>()
+                        .join("\n");
                     self.overlay = Some(Overlay::Info {
-                        title: "Connection".into(),
+                        title: crate::i18n::t("dialog.connection.title").into(),
                         body,
                         scroll: 0,
                     });
@@ -1771,14 +1791,17 @@ impl App {
                     && let Some(line) = self.visible_logs().get(index)
                 {
                     self.overlay = Some(Overlay::Info {
-                        title: "Log line (retained)".into(),
-                        body: format!(
-                            "time      {}\nlevel     {}\nsource    {}\nmessage   {}",
-                            line.ts,
-                            line.level.label(),
-                            line.source.tag(),
-                            line.text,
-                        ),
+                        title: crate::i18n::t("dialog.log.title").into(),
+                        body: [
+                            ("dialog.log.time", line.ts.to_string()),
+                            ("dialog.log.level", line.level.label().to_string()),
+                            ("dialog.log.source", line.source.tag().to_string()),
+                            ("dialog.log.message", line.text.clone()),
+                        ]
+                        .iter()
+                        .map(|(key, value)| info_line(crate::i18n::t(key), 10, value))
+                        .collect::<Vec<_>>()
+                        .join("\n"),
                         scroll: 0,
                     });
                 }
@@ -1988,7 +2011,7 @@ impl App {
                         field.value(&self.settings)
                     };
                     self.overlay = Some(Overlay::Input(InputDialog {
-                        title: format!("Edit {}", field.name()),
+                        title: crate::i18n::t_args("dialog.edit", &[("name", field.name())]),
                         hint: setting_hint(field),
                         input: TextInput::new(value),
                         purpose: InputPurpose::EditSetting(field),
@@ -2411,6 +2434,15 @@ fn looks_like_path(value: &str) -> bool {
 ///
 /// Control characters become spaces: a newline is invisible once inserted, and a
 /// pasted `\t` would otherwise look like a word break that is not there.
+/// One `label   value` row of an information popup.
+///
+/// The label column is measured in cells rather than characters, so a CJK label
+/// lines up with an English one and the values stay in one column in every
+/// language.
+fn info_line(label: &str, width: usize, value: &str) -> String {
+    format!("{}{}", crate::ui::text::pad(label, width), value)
+}
+
 fn paste_text(raw: &str) -> String {
     /// Long enough for any URL or path, short enough that a pasted file cannot
     /// bloat the state.
@@ -2927,6 +2959,64 @@ mod tests {
         app.update(Event::Key(key(KeyCode::Esc)));
         assert!(app.overlay.is_none());
         assert_eq!(app.settings_tab.field(), Some(SettingField::DnsOverride));
+    }
+
+    #[test]
+    fn the_add_subscription_dialog_speaks_the_active_language() {
+        // The dialog used to be hardcoded English while its footer was
+        // translated, which is what made that screen look half-done.
+        crate::i18n::set_lang("zh-CN");
+        let mut app = app();
+        app.tab = Tab::Profiles;
+        app.update(Event::Key(key(KeyCode::Char('a'))));
+        let Some(Overlay::Input(dialog)) = &app.overlay else {
+            panic!("the dialog is open");
+        };
+        assert_eq!(dialog.title, "添加订阅");
+        assert_eq!(dialog.hint, "订阅 URL，或本地 YAML 文件的路径");
+
+        // Delete: the title, the button label, and the name inside the body.
+        app.overlay = None;
+        app.profiles.items = vec![crate::profile::Profile {
+            uid: "R1".into(),
+            name: "机场 A".into(),
+            file: "R1.yaml".into(),
+            ..crate::profile::Profile::default()
+        }];
+        app.profiles.state.select(Some(0));
+        app.update(Event::Key(key(KeyCode::Char('d'))));
+        let Some(Overlay::Confirm(dialog)) = &app.overlay else {
+            panic!("the confirm is open");
+        };
+        assert_eq!(dialog.title, "删除订阅");
+        assert!(dialog.body.contains("机场 A"), "{}", dialog.body);
+        assert_eq!(dialog.confirm_label, "删除");
+
+        // Quit: the body explains what happens to the core.
+        app.overlay = None;
+        app.update(Event::Key(key(KeyCode::Char('q'))));
+        let Some(Overlay::Confirm(dialog)) = &app.overlay else {
+            panic!("the quit confirm is open");
+        };
+        assert_eq!(dialog.title, "退出");
+        assert_eq!(dialog.confirm_label, "退出");
+        assert!(!dialog.body.is_empty());
+
+        crate::i18n::set_lang("en");
+    }
+
+    #[test]
+    fn info_rows_line_up_in_every_language() {
+        // The label column is measured in cells, so a CJK label and an English
+        // one put the value in the same column.
+        for label in ["目标", "download", "宛先", "id"] {
+            let line = info_line(label, 12, "value");
+            assert_eq!(
+                crate::ui::text::width(line.trim_end_matches("value")),
+                12,
+                "{label}"
+            );
+        }
     }
 
     #[test]
