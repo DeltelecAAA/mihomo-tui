@@ -118,6 +118,8 @@ pub fn fit_segments(mut segments: Vec<Segment>, width: usize, separator: usize) 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let theme = Theme::new(app.color, app.unicode);
     let area = frame.area();
+    // Rebuilt every frame: the hit map describes *this* frame's layout.
+    app.hits.clear();
     if area.width < MIN_WIDTH || area.height < MIN_HEIGHT {
         draw_too_small(frame, area, &theme);
         return;
@@ -215,7 +217,7 @@ fn visible_tab_window(width: usize, selected: usize, divider_width: usize) -> Op
     best
 }
 
-fn draw_tabs(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
+fn draw_tabs(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     let working =
         app.busy.is_some() || !app.profiles.pending.is_empty() || !app.proxies.pending.is_empty();
     let (status, status_style) = if working {
@@ -263,7 +265,7 @@ fn draw_tabs(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
     }
 }
 
-fn draw_tab_labels(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
+fn draw_tab_labels(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     let selected = app.tab.index();
     let divider = format!(" {} ", theme.bullet());
     let divider_width = text::width(&divider);
@@ -272,24 +274,41 @@ fn draw_tab_labels(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
         return;
     };
     let mut spans = Vec::new();
+    // x tracks the same cell count the spans below consume, so a click lands on
+    // the label that is actually drawn there.
+    let mut x = usize::from(area.x);
     if window.start > 0 {
         spans.push(Span::styled("< ", theme.hint_key()));
+        x += 2;
     }
     for index in window.clone() {
         if index > window.start {
             spans.push(Span::styled(divider.clone(), theme.dim()));
+            x += divider_width;
         }
         let tab = Tab::ALL[index];
+        let label = if index == selected {
+            format!(" [{} {}] ", index + 1, tab.title())
+        } else {
+            format!(" {} {} ", index + 1, tab.title())
+        };
+        let label_width = text::width(&label);
+        app.hits.push((
+            Rect {
+                x: u16::try_from(x).unwrap_or(0),
+                y: area.y,
+                width: u16::try_from(label_width).unwrap_or(0),
+                height: 1,
+            },
+            crate::app::Hit::Tab(tab),
+        ));
+        x += label_width;
         if index == selected {
             // Brackets keep the focus visible without colour; retain the
             // existing accent/bold treatment for users with colour enabled.
-            spans.push(Span::styled(
-                format!(" [{} {}] ", index + 1, tab.title()),
-                theme.accent_bold(),
-            ));
+            spans.push(Span::styled(label, theme.accent_bold()));
         } else {
-            spans.push(Span::raw(" "));
-            spans.push(Span::styled(format!("{} ", index + 1), theme.dim()));
+            spans.push(Span::styled(format!(" {} ", index + 1), theme.dim()));
             spans.push(Span::styled(tab.title(), theme.text()));
             spans.push(Span::raw(" "));
         }
@@ -450,6 +469,34 @@ pub fn option_list_width(options: &[&str], theme: &Theme) -> u16 {
     (widest + text::width(theme.cursor_symbol()) + 2).max(12) as u16
 }
 
+/// Register one hit per visible row of a list or table.
+///
+/// `offset` is the state the widget itself settled on during render, which is
+/// why the rows registered here are exactly the rows on screen: nothing
+/// recomputes the scroll.
+pub fn register_rows(
+    hits: &mut Vec<(Rect, crate::app::Hit)>,
+    area: Rect,
+    offset: usize,
+    total: usize,
+    mut target: impl FnMut(usize) -> crate::app::Hit,
+) {
+    for row in 0..usize::from(area.height) {
+        let index = offset + row;
+        if index >= total {
+            break;
+        }
+        hits.push((
+            Rect {
+                y: area.y + u16::try_from(row).unwrap_or(0),
+                height: 1,
+                ..area
+            },
+            target(index),
+        ));
+    }
+}
+
 /// A bordered panel with a title and vertically centred text (empty states).
 pub fn empty_state(
     frame: &mut Frame,
@@ -530,9 +577,70 @@ mod tests {
         let theme = Theme::new(color, unicode);
         let mut terminal = Terminal::new(TestBackend::new(width, 1)).unwrap();
         terminal
-            .draw(|frame| draw_tab_labels(frame, frame.area(), &app, &theme))
+            .draw(|frame| draw_tab_labels(frame, frame.area(), &mut app, &theme))
             .unwrap();
         terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn every_visible_tab_registers_a_hit_and_clicking_one_switches_to_it() {
+        let mut app = App::new(
+            crate::settings::Settings::default(),
+            vec![],
+            None,
+            true,
+            false,
+        );
+        let theme = Theme::new(false, true);
+        let mut terminal = Terminal::new(TestBackend::new(60, 1)).unwrap();
+        terminal
+            .draw(|frame| draw_tab_labels(frame, frame.area(), &mut app, &theme))
+            .unwrap();
+
+        // At 60 columns the bar shows the first four tabs.
+        let tabs: Vec<(ratatui::layout::Rect, Tab)> = app
+            .hits
+            .iter()
+            .filter_map(|(rect, hit)| match hit {
+                crate::app::Hit::Tab(tab) => Some((*rect, *tab)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tabs.len(), 4, "one hit per visible label");
+        assert!(
+            tabs.iter().all(|(rect, _)| rect.width > 1),
+            "every label covers more than nothing: {tabs:?}"
+        );
+        // Labels are laid out left to right without overlapping.
+        for pair in tabs.windows(2) {
+            assert!(pair[0].0.right() <= pair[1].0.x, "labels overlap: {tabs:?}");
+        }
+        // The hit for a tab must sit on the label that carries its number.
+        let (rect, tab) = tabs[2];
+        let line = crate::ui::screen_lines(terminal.backend().buffer()).remove(0);
+        let symbol = line
+            .chars()
+            .nth(usize::from(rect.x))
+            .expect("the cell exists");
+        assert!(
+            symbol == ' ' || symbol.is_ascii_digit() || symbol == '[',
+            "the hit starts on the label, not the divider: {symbol:?} in {line}"
+        );
+        assert_eq!(tab, Tab::ALL[2]);
+
+        let commands = app.update(crate::protocol::Event::Mouse(crate::protocol::MouseEvent {
+            action: crate::protocol::MouseAction::Click,
+            column: rect.x,
+            row: rect.y,
+        }));
+        assert_eq!(app.tab, Tab::ALL[2]);
+        assert!(
+            matches!(
+                commands.as_slice(),
+                [crate::protocol::Command::TabChanged(switched)] if *switched == Tab::ALL[2]
+            ),
+            "{commands:?}"
+        );
     }
 
     fn seg(text: &str, priority: u8) -> Segment {

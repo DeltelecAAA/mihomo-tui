@@ -403,6 +403,7 @@ ip_lookup: true
 ip_lookup_url: https://ipinfo.io/json
 ipv6: null                      # null = follow the subscription; true/false = force
 language: ""                    # "" = follow the system; en / zh-CN / ja
+mouse: false                    # mouse reporting; the terminal stops selecting/scrolling itself
 start_tab: home                 # a tab id, never a translated title
 ```
 
@@ -493,7 +494,7 @@ The platform-specific code really is compiled: the `networksetup` branch behind 
 
 ## Known limits
 
-- **No mouse**: the keyboard stays the only path, which also keeps the terminal's native selection and scrollback working. The design (costs and phases) is in [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md)
+- **Mouse is off by default**: when on, a click moves the cursor, a double click activates and the wheel walks the list — at the cost of the terminal's own text selection and scrollback, which mouse reporting takes over. Enable it with `App · mouse` in the settings, or `--mouse` for a single run
 - **No "text only" copy**: a terminal selection is made of cells, so dragging always picks up borders and padding. The two ways out (taking over the mouse, or a per-row copy key) are in the same document
 - **TUN needs administrator rights**: `wintun.dll` next to the core on Windows, root or `setcap cap_net_admin,cap_net_raw+ep` on Linux, `sudo` on macOS
 - **The egress IP depends on a third party**: `ipinfo.io` by default, requested through the local proxy; the endpoint can be changed, or the lookup turned off
@@ -515,11 +516,13 @@ The platform-specific code really is compiled: the `networksetup` branch behind 
 | [docs/mihomo-tui-analysis.md](docs/mihomo-tui-analysis.md) | Full review of code structure, business logic and UI |
 | [docs/mihomo-tui-fix-plan.md](docs/mihomo-tui-fix-plan.md) | The fix plan for that review, with implementation records |
 | [docs/mihomo-tui-i18n-plan.md](docs/mihomo-tui-i18n-plan.md) | The i18n design and what is shipped |
-| [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md) | The mouse plan (not implemented) |
+| [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md) | The mouse design and what shipped |
 
 ---
 
 ## License
 
 MIT. The mihomo core is [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) under its own license.
+
+
 

@@ -243,6 +243,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
         table_area.height.saturating_sub(1),
     );
     frame.render_stateful_widget(table, table_area, &mut app.connections.state);
+    crate::ui::register_rows(
+        &mut app.hits,
+        table_area,
+        app.connections.state.offset(),
+        rows_len,
+        crate::app::Hit::Connection,
+    );
 }
 
 fn draw_status_line(frame: &mut Frame, area: Rect, app: &App, theme: &Theme, total: usize) {

@@ -255,9 +255,34 @@ pub struct RuntimeState {
     pub stale_config: bool,
 }
 
+/// What the mouse did, reduced to the cases the interface reacts to.
+///
+/// The reader thread turns raw crossterm events into these: presses of other
+/// buttons, releases and plain movement are dropped there, so nothing downstream
+/// has to care about them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MouseAction {
+    /// Left button pressed.
+    Click,
+    /// A second left press on the same cell inside the double-click window.
+    DoubleClick,
+    ScrollUp,
+    ScrollDown,
+}
+
+/// A mouse action at a terminal cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MouseEvent {
+    pub action: MouseAction,
+    pub column: u16,
+    pub row: u16,
+}
+
 pub enum Event {
     /// A key press from the terminal.
     Key(ratatui::crossterm::event::KeyEvent),
+    /// A mouse action; only sent while mouse reporting is enabled.
+    Mouse(MouseEvent),
     /// The terminal changed size.
     ///
     /// The size arrives as an event rather than being read back out of a

@@ -552,3 +552,7 @@ dialog.conn.upload: "上り"
 dialog.conn.download: "下り"
 dialog.conn.started: "開始"
 dialog.conn.id: "ID"
+
+field.mouse.short: "マウス"
+field.mouse.name: "マウス操作"
+field.mouse.explain: "マウスで行をクリックし、ダブルクリックで実行、ホイールで一覧を移動できるようにします。\n\n既定はオフ：オンの間は端末自身のテキスト選択とスクロールバックが効かなくなり、コピーや過去の出力の巻き戻しがこれまで通りにはできません。ホイールは端末の履歴ではなく、表示中の一覧のカーソルを動かします。\n\n即時反映され、設定は保存されます。"

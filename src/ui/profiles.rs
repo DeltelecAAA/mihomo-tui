@@ -174,6 +174,17 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
         inner.height.saturating_sub(1),
     );
     frame.render_stateful_widget(table, inner, &mut app.profiles.state);
+    crate::ui::register_rows(
+        &mut app.hits,
+        Rect {
+            y: inner.y.saturating_add(1),
+            height: inner.height.saturating_sub(1),
+            ..inner
+        },
+        app.profiles.state.offset(),
+        app.profiles.items.len(),
+        crate::app::Hit::Profile,
+    );
 }
 
 fn profile_row(

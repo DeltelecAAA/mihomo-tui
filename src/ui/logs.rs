@@ -63,8 +63,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     app.logs.viewport_height = usize::from(list_area.height);
     let ids = app.visible_log_ids();
     app.logs.reconcile(&ids, None, false);
-    let visible = app.visible_logs();
+    let top = app.logs.top;
     draw_status_line(frame, Rect { height: 1, ..inner }, app, theme, ids.len());
+    // Registered before `visible` is taken: that borrows the app.
+    crate::ui::register_rows(&mut app.hits, list_area, top, ids.len(), |index| {
+        crate::app::Hit::LogLine(ids[index])
+    });
+    let visible = app.visible_logs();
     if list_area.height == 0 {
         return;
     }

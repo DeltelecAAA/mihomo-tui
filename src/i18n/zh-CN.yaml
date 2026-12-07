@@ -552,3 +552,7 @@ dialog.conn.upload: "上行"
 dialog.conn.download: "下行"
 dialog.conn.started: "开始"
 dialog.conn.id: "编号"
+
+field.mouse.short: "鼠标"
+field.mouse.name: "鼠标操作"
+field.mouse.explain: "允许鼠标点击行、双击执行，以及用滚轮浏览列表。\n\n默认关闭：开启期间终端不再自己处理文字选中与滚动回看，复制和往回翻输出都不再是原来的方式。滚轮改为移动当前列表的光标，而不是滚动终端历史。\n\n立即生效，且会被记住。"

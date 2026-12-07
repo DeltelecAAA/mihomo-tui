@@ -5,21 +5,58 @@
 //! its own beyond drawing, so a slow network call cannot stall the interface.
 
 use std::io::IsTerminal;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
-    self, DisableBracketedPaste, EnableBracketedPaste, Event as CrosstermEvent, KeyEventKind,
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event as CrosstermEvent, KeyEventKind, MouseButton, MouseEventKind,
 };
 use ratatui::crossterm::execute;
 use tokio::sync::mpsc;
 
 use crate::app::App;
-use crate::protocol::{Command, Event, Tab};
+use crate::protocol::{Command, Event, MouseAction, MouseEvent, Tab};
 
 /// Redraw cadence for state that changes on its own (spinner, expiry).
 const TICK: Duration = Duration::from_millis(200);
+/// Two left presses on the same cell closer together than this count as one
+/// double-click. crossterm reports presses, not gestures, so the decision is ours.
+const DOUBLE_CLICK: Duration = Duration::from_millis(400);
+
+/// Mouse reporting, switched on and off while running.
+///
+/// It is not free: with reporting on, the terminal stops handling text selection
+/// and scrollback itself. So it follows the setting instead of being always on,
+/// and turning it off puts the terminal back the way it was.
+#[derive(Default)]
+struct MouseMode {
+    enabled: bool,
+}
+
+impl MouseMode {
+    fn set(&mut self, enabled: bool) {
+        if self.enabled == enabled {
+            return;
+        }
+        self.enabled = enabled;
+        let _ = if enabled {
+            execute!(std::io::stdout(), EnableMouseCapture)
+        } else {
+            execute!(std::io::stdout(), DisableMouseCapture)
+        };
+    }
+}
+
+impl Drop for MouseMode {
+    fn drop(&mut self) {
+        if self.enabled {
+            let _ = execute!(std::io::stdout(), DisableMouseCapture);
+        }
+    }
+}
+
 /// Extra redraws while a notification is moving. Only the frame is redrawn:
 /// state still advances on [`TICK`], so the spinner and the timeouts keep their
 /// own rhythm.
@@ -82,7 +119,11 @@ async fn event_loop(
     let stop = wait_for_stop();
     tokio::pin!(stop);
 
+    let mut mouse = MouseMode::default();
     loop {
+        // The setting can change while the interface runs, so the terminal mode
+        // follows it rather than being decided once at startup.
+        mouse.set(app.settings.mouse);
         if dirty {
             terminal
                 .draw(|frame| app.draw(frame))
@@ -227,6 +268,8 @@ async fn wait_for_stop() {
 /// It exits when the receiving side is gone.
 fn install_key_reader(tx: mpsc::UnboundedSender<Event>) {
     std::thread::spawn(move || {
+        // Only left presses and the wheel are reported; the rest is noise.
+        let mut last_click: Option<(u16, u16, Instant)> = None;
         loop {
             match event::poll(Duration::from_millis(250)) {
                 Ok(true) => match event::read() {
@@ -251,6 +294,41 @@ fn install_key_reader(tx: mpsc::UnboundedSender<Event>) {
                     // single-character actions.
                     Ok(CrosstermEvent::Paste(text)) => {
                         if tx.send(Event::Paste(text)).is_err() {
+                            return;
+                        }
+                    }
+                    Ok(CrosstermEvent::Mouse(mouse)) => {
+                        let now = Instant::now();
+                        let action = match mouse.kind {
+                            MouseEventKind::Down(MouseButton::Left) => {
+                                let repeated = last_click.is_some_and(|(x, y, at)| {
+                                    x == mouse.column
+                                        && y == mouse.row
+                                        && now.duration_since(at) < DOUBLE_CLICK
+                                });
+                                // A second press is the double-click; a third
+                                // starts over rather than counting as another.
+                                last_click = if repeated {
+                                    None
+                                } else {
+                                    Some((mouse.column, mouse.row, now))
+                                };
+                                if repeated {
+                                    MouseAction::DoubleClick
+                                } else {
+                                    MouseAction::Click
+                                }
+                            }
+                            MouseEventKind::ScrollUp => MouseAction::ScrollUp,
+                            MouseEventKind::ScrollDown => MouseAction::ScrollDown,
+                            _ => continue,
+                        };
+                        let event = MouseEvent {
+                            action,
+                            column: mouse.column,
+                            row: mouse.row,
+                        };
+                        if tx.send(Event::Mouse(event)).is_err() {
                             return;
                         }
                     }

@@ -326,6 +326,13 @@ fn draw_groups(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     // span of the row, latency included.
     let list = List::new(items).scroll_padding(crate::app::SCROLL_MARGIN);
     frame.render_stateful_widget(list, list_area, &mut app.proxies.groups);
+    crate::ui::register_rows(
+        &mut app.hits,
+        list_area,
+        app.proxies.groups.offset(),
+        catalog.groups.len(),
+        crate::app::Hit::Group,
+    );
 }
 
 fn draw_nodes(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
@@ -394,6 +401,13 @@ fn draw_nodes(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
         .collect();
     let list = List::new(items).scroll_padding(crate::app::SCROLL_MARGIN);
     frame.render_stateful_widget(list, list_area, &mut app.proxies.nodes);
+    crate::ui::register_rows(
+        &mut app.hits,
+        list_area,
+        app.proxies.nodes.offset(),
+        nodes.len(),
+        crate::app::Hit::Node,
+    );
 }
 
 /// What the nodes header says about the group it belongs to.
@@ -682,6 +696,38 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn a_click_selects_the_node_under_it_and_a_double_click_applies_it() {
+        use crate::protocol::{Command, MouseAction, MouseEvent};
+        let mut app = app();
+        app.proxies.focus = Pane::Nodes;
+        // Drawing is what fills `hits`, so one frame is drawn first.
+        let _ = render_with_theme(&mut app, 100, 20, Theme::new(false, true));
+        let row = app
+            .hits
+            .iter()
+            .find(|(_, hit)| matches!(hit, crate::app::Hit::Node(1)))
+            .map(|(rect, _)| *rect)
+            .expect("the second node row is on screen");
+        let point = MouseEvent {
+            action: MouseAction::Click,
+            column: row.x + 1,
+            row: row.y,
+        };
+        let commands = app.update(Event::Mouse(point));
+        assert!(commands.is_empty(), "a click never activates");
+        assert_eq!(app.proxies.node_cursor(), 1, "the click moved the cursor");
+
+        let commands = app.update(Event::Mouse(MouseEvent {
+            action: MouseAction::DoubleClick,
+            ..point
+        }));
+        assert!(
+            matches!(commands.as_slice(), [Command::SelectNode { .. }]),
+            "{commands:?}"
+        );
     }
 
     #[test]

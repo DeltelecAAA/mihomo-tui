@@ -48,6 +48,10 @@ struct Cli {
     #[arg(long, global = true, value_name = "TAG")]
     lang: Option<String>,
 
+    /// Turn on mouse reporting for this run (same as the `mouse` setting)
+    #[arg(long, global = true)]
+    mouse: bool,
+
     #[command(subcommand)]
     command: Option<Commands>,
 }
@@ -114,6 +118,10 @@ async fn start(cli: Cli) -> Result<()> {
     // Pick the interface language before anything is drawn: the flag wins, then
     // the saved choice, then the environment. An explicit `--lang` is also
     // written back so the next run keeps what this one showed.
+    if cli.mouse {
+        // Per-run only: the setting is what the next launch reads.
+        settings.mouse = true;
+    }
     let language = crate::i18n::resolve(cli.lang.as_deref(), Some(settings.language.as_str()));
     crate::i18n::set_lang(language);
     if cli.lang.is_some() && settings.language != language {

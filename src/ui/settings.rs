@@ -61,6 +61,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
         }
     }
 
+    // Cards and rows react to the mouse. The rects come from the same page
+    // geometry the blit above used, shifted by the same scroll value.
+    reghits(app, area, &page, scroll);
+
     if let Some(cursor) = app.settings_tab.choosing {
         draw_choice(frame, area, &page, app, theme, cursor, scroll);
     }
@@ -88,6 +92,35 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
                     height: 1,
                 },
             );
+        }
+    }
+}
+
+/// Register a hit per card title and per card row, in screen coordinates.
+fn reghits(app: &mut App, area: Rect, page: &Page, scroll: u16) {
+    let to_screen = |page_row: u16| -> Option<u16> {
+        let screen = i32::from(area.y) + i32::from(page_row) - i32::from(scroll);
+        (screen >= i32::from(area.y) && screen < i32::from(area.bottom()))
+            .then(|| u16::try_from(screen).unwrap_or(0))
+    };
+    for (index, card) in crate::settings::SettingCard::ALL.iter().enumerate() {
+        let rect = page.rects[index];
+        let row = Rect {
+            x: area.x,
+            width: area.width,
+            height: 1,
+            y: 0,
+        };
+        if let Some(y) = to_screen(rect.y) {
+            app.hits
+                .push((Rect { y, ..row }, crate::app::Hit::SettingCard(*card)));
+        }
+        for item in 0..card.fields().len() {
+            let page_row = rect.y + 1 + u16::try_from(item).unwrap_or(0);
+            if let Some(y) = to_screen(page_row) {
+                app.hits
+                    .push((Rect { y, ..row }, crate::app::Hit::SettingRow(item)));
+            }
         }
     }
 }
@@ -354,7 +387,7 @@ mod tests {
                     seen_fields += 1;
                 }
             }
-            assert_eq!(seen_fields, 27, "every setting belongs to a card");
+            assert_eq!(seen_fields, 28, "every setting belongs to a card");
         }
     }
 

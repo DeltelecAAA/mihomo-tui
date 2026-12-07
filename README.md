@@ -403,6 +403,7 @@ ip_lookup: true
 ip_lookup_url: https://ipinfo.io/json
 ipv6: null                      # null = 跟随订阅；true/false = 强制
 language: ""                    # "" = 跟随系统；en / zh-CN / ja
+mouse: false                    # 鼠标上报；开启后终端不再自己处理选中与滚动回看
 start_tab: home                 # 页签 id，不是标题（标题会被翻译）
 ```
 
@@ -493,7 +494,7 @@ cargo build --release --locked
 
 ## 已知限制
 
-- **不做鼠标**：保持键盘唯一路径，避免和终端原生选中 / 滚动回看冲突。方案（含代价与分期）见 [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md)
+- **鼠标默认关闭**：打开后可以点行、双击执行、滚轮移动光标；代价是终端不再自己处理文字选中与滚动回看（`EnableMouseCapture` 的固有行为）。设置页 `App · mouse` 或 `--mouse`（只这次）开启，随时可关回去
 - **没有「只复制文字」**：终端选区是格子级的，拖选必然带上边框与补白；绕过它的两条路（接管鼠标 / 整行复制键）在同上的方案里
 - **TUN 需要管理员权限**：Windows 还需 `wintun.dll` 与内核同目录；Linux 认 root 或 `setcap cap_net_admin,cap_net_raw+ep`；macOS 需 `sudo`
 - **出口 IP 依赖第三方服务**：默认 `ipinfo.io`，请求经本机代理发出；可关或换地址
@@ -515,11 +516,13 @@ cargo build --release --locked
 | [docs/mihomo-tui-analysis.md](docs/mihomo-tui-analysis.md) | 代码结构 / 业务逻辑 / UI 的完整评审 |
 | [docs/mihomo-tui-fix-plan.md](docs/mihomo-tui-fix-plan.md) | 评审问题的修复计划与实施记录 |
 | [docs/mihomo-tui-i18n-plan.md](docs/mihomo-tui-i18n-plan.md) | 多语言方案与落地状态 |
-| [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md) | 鼠标适配方案（未实施） |
+| [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md) | 鼠标适配方案与实施状态 |
 
 ---
 
 ## License
 
 MIT。mihomo 内核由 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 提供，遵循其自身许可。
+
+
 

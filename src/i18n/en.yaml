@@ -554,3 +554,7 @@ dialog.conn.upload: "upload"
 dialog.conn.download: "download"
 dialog.conn.started: "started"
 dialog.conn.id: "id"
+
+field.mouse.short: "mouse"
+field.mouse.name: "mouse support"
+field.mouse.explain: "Let the mouse click rows, double-click to activate, and scroll the lists.\n\nOff by default: while it is on, the terminal stops handling text selection and scrollback itself, so copying or scrolling back through output no longer works the way it did. The wheel moves the cursor of the list you are looking at instead of scrolling the terminal.\n\nTakes effect immediately; the setting is remembered."

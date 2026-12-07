@@ -403,6 +403,7 @@ ip_lookup: true
 ip_lookup_url: https://ipinfo.io/json
 ipv6: null                      # null = 購読に従う。true/false = 強制
 language: ""                    # "" = システムに従う。en / zh-CN / ja
+mouse: false                    # マウス報告。オンにすると端末自身の選択・スクロールは効かなくなる
 start_tab: home                 # タブの id（翻訳されるタイトルではない）
 ```
 
@@ -493,7 +494,7 @@ cargo build --release --locked
 
 ## 既知の制限
 
-- **マウス非対応**：キーボードを唯一の経路に保ち、端末本来の選択やスクロールバックと衝突しないようにしています。設計（コストと段階）は [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md) に
+- **マウスは既定でオフ**：オンにするとクリックで行を選び、ダブルクリックで実行、ホイールで一覧を移動できます。代わりに端末自身のテキスト選択とスクロールバックは使えなくなります（マウス報告の仕様）。設定の `アプリ · マウス`、または 1 回だけなら `--mouse` で有効化できます
 - **「文字だけコピー」は未対応**：端末の選択はセル単位なので、ドラッグすると枠や余白も付いてきます。回避策（マウスを引き取る / 行単位のコピーキー）は同じ文書に
 - **TUN には管理者権限が必要**：Windows はコアと同じ場所に `wintun.dll`、Linux は root か `setcap cap_net_admin,cap_net_raw+ep`、macOS は `sudo`
 - **出口 IP は外部サービス依存**：既定は `ipinfo.io` で、要求はローカルプロキシ経由。無効化もアドレス変更も可能
@@ -515,11 +516,13 @@ cargo build --release --locked
 | [docs/mihomo-tui-analysis.md](docs/mihomo-tui-analysis.md) | コード構造・業務ロジック・UI のレビュー |
 | [docs/mihomo-tui-fix-plan.md](docs/mihomo-tui-fix-plan.md) | そのレビューに対する修正計画と実施記録 |
 | [docs/mihomo-tui-i18n-plan.md](docs/mihomo-tui-i18n-plan.md) | 多言語の設計と実装状況 |
-| [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md) | マウス対応の計画（未実装） |
+| [docs/mihomo-tui-mouse-plan.md](docs/mihomo-tui-mouse-plan.md) | マウス対応の設計と実装状況 |
 
 ---
 
 ## License
 
 MIT。mihomo コアは [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) が自身のライセンスで提供しています。
+
+
 

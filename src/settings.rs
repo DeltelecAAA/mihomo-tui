@@ -78,6 +78,9 @@ pub struct Settings {
     pub ports: Ports,
     /// Tab the interface opens on: a `Tab` id such as `home` or `proxies`.
     pub start_tab: String,
+    /// Mouse reporting. Off by default: enabling it takes the terminal's own
+    /// text selection and scrollback away, which many people rely on.
+    pub mouse: bool,
     /// Interface language tag; empty means "follow the system".
     #[serde(default)]
     pub language: String,
@@ -261,6 +264,7 @@ impl Default for Settings {
             ports: Ports::default(),
             // A tab id, not its title: titles are translated now.
             start_tab: "home".to_string(),
+            mouse: false,
             language: String::new(),
             log_retention_days: 7,
             system_proxy: false,
@@ -403,6 +407,7 @@ impl SettingCard {
             // How this interface behaves.
             Self::App => &[
                 SettingField::Language,
+                SettingField::Mouse,
                 SettingField::AutoStartCore,
                 SettingField::StopCoreOnExit,
                 SettingField::DownloadViaCore,
@@ -800,6 +805,8 @@ pub enum SettingField {
     ExportDiagnostics,
     /// Interface language tag (`en`, `zh-CN`, `ja`).
     Language,
+    /// Mouse reporting on/off.
+    Mouse,
     /// Version of the interface and of the core on disk.
     Version,
     /// Install or remove the login entry that runs `mihomo-tui daemon`.
@@ -844,7 +851,8 @@ impl SettingField {
             | Self::StopCoreOnExit
             | Self::DnsOverride
             | Self::IpV6
-            | Self::SystemProxy => FieldKind::Toggle,
+            | Self::SystemProxy
+            | Self::Mouse => FieldKind::Toggle,
             Self::EffectiveConfig | Self::ExportDiagnostics | Self::Autostart => FieldKind::Action,
             Self::Version => FieldKind::Static,
             _ => FieldKind::Text,
@@ -958,6 +966,7 @@ impl SettingField {
             Self::ExportDiagnostics => "field.diagnostics.short",
             Self::Autostart => "field.start_at_login.short",
             Self::Language => "field.language.short",
+            Self::Mouse => "field.mouse.short",
             Self::Version => "field.version.short",
         }
     }
@@ -996,6 +1005,7 @@ impl SettingField {
             Self::ExportDiagnostics => "field.diagnostics.name",
             Self::Autostart => "field.start_at_login.name",
             Self::Language => "field.language.name",
+            Self::Mouse => "field.mouse.name",
             Self::Version => "field.version.name",
         }
     }
@@ -1040,6 +1050,7 @@ impl SettingField {
             Self::ExportDiagnostics => "field.diagnostics.explain",
             Self::Autostart => "field.start_at_login.explain",
             Self::Language => "field.language.explain",
+            Self::Mouse => "field.mouse.explain",
             // The version is self-evident.
             Self::Version => return None,
         };
@@ -1058,6 +1069,7 @@ impl SettingField {
             Self::Mode => settings.mode.label().to_string(),
             Self::LogLevel => crate::i18n::t(level_key(&settings.log_level)).to_string(),
             Self::Language => crate::i18n::display_name(&settings.language).to_string(),
+            Self::Mouse => yes_no(settings.mouse),
             Self::AllowLan => yes_no(settings.allow_lan),
             Self::TestUrl => settings.test_url.clone(),
             Self::TestTimeout => settings.test_timeout_ms.to_string(),
@@ -1175,6 +1187,7 @@ impl SettingField {
             Self::StopCoreOnExit => settings.stop_core_on_exit = parse_bool(raw)?,
             Self::DnsOverride => settings.dns.enabled = parse_bool(raw)?,
             Self::IpV6 => settings.ipv6 = parse_optional_bool(raw)?,
+            Self::Mouse => settings.mouse = parse_bool(raw)?,
             Self::SystemProxy => settings.system_proxy = parse_bool(raw)?,
             Self::StartPage => {
                 let tab = crate::protocol::Tab::ALL
@@ -1232,6 +1245,7 @@ impl SettingField {
             Self::AllowLan => &mut settings.allow_lan,
             Self::UnifiedDelay => &mut settings.unified_delay,
             Self::Tun => &mut settings.tun,
+            Self::Mouse => &mut settings.mouse,
             Self::IpLookup => &mut settings.ip_lookup,
             Self::DownloadViaCore => &mut settings.download_via_core,
             Self::AutoStartCore => &mut settings.auto_start_core,

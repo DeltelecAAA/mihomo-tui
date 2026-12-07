@@ -459,8 +459,27 @@ pub enum ConfirmAction {
     CloseAllConnections,
     Quit,
 }
+/// What sits under a mouse click.
+///
+/// Registered while drawing rather than recomputed on the event: the drawing
+/// code already knows where every row went, and a second copy of that geometry
+/// would drift the first time a layout changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hit {
+    Tab(Tab),
+    Group(usize),
+    Node(usize),
+    Profile(usize),
+    Connection(usize),
+    LogLine(u64),
+    SettingCard(SettingCard),
+    SettingRow(usize),
+}
+
 pub struct App {
     pub tab: Tab,
+    /// Cells that react to the mouse, rebuilt on every frame.
+    pub hits: Vec<(ratatui::layout::Rect, Hit)>,
     pub overlay: Option<Overlay>,
     pub toast: Option<Toast>,
     pub busy: Option<String>,
@@ -538,6 +557,7 @@ impl App {
         let settings_tab = SettingsState::default();
         Self {
             tab: Tab::Home,
+            hits: Vec::new(),
             overlay: None,
             toast: None,
             busy: None,
@@ -769,6 +789,7 @@ impl App {
         match event {
             Event::Key(key) => self.on_key(key),
             Event::Paste(text) => self.on_paste(text),
+            Event::Mouse(event) => self.on_mouse(event),
             Event::Resize { width, height } => {
                 self.viewport = (width, height);
                 // The renderer refines both of these from the real layout, but
@@ -1156,6 +1177,122 @@ impl App {
         Vec::new()
     }
 
+    // ----- mouse ------------------------------------------------------------
+    /// The target under a cell, if any.
+    ///
+    /// Later registrations win, because they were drawn on top of the earlier
+    /// ones — a dialog over a list, for instance.
+    pub fn hit(&self, column: u16, row: u16) -> Option<Hit> {
+        let point = ratatui::layout::Position { x: column, y: row };
+        self.hits
+            .iter()
+            .rev()
+            .find(|(rect, _)| rect.contains(point))
+            .map(|(_, hit)| *hit)
+    }
+
+    fn on_mouse(&mut self, event: crate::protocol::MouseEvent) -> Vec<Command> {
+        use crate::protocol::MouseAction;
+        // A popup owns the mouse while it is open: a click that lands on the
+        // page behind a confirmation is never what the user meant.
+        if self.overlay.is_some() {
+            return Vec::new();
+        }
+        match event.action {
+            MouseAction::ScrollUp => {
+                self.wheel(-3);
+                Vec::new()
+            }
+            MouseAction::ScrollDown => {
+                self.wheel(3);
+                Vec::new()
+            }
+            MouseAction::Click => self.click(event.column, event.row),
+            MouseAction::DoubleClick => {
+                let mut commands = self.click(event.column, event.row);
+                commands.extend(self.activate());
+                commands
+            }
+        }
+    }
+
+    /// Move the cursor to what was clicked, without doing anything else.
+    ///
+    /// A single click never activates: switching a node or applying a profile by
+    /// accident is far worse than having to click twice.
+    fn click(&mut self, column: u16, row: u16) -> Vec<Command> {
+        match self.hit(column, row) {
+            Some(Hit::Tab(tab)) => self.switch_tab(tab),
+            Some(Hit::Group(index)) => {
+                self.proxies.focus = Pane::Groups;
+                self.proxies.groups.select(Some(index));
+                self.proxies.nodes.select(Some(0));
+                Vec::new()
+            }
+            Some(Hit::Node(index)) => {
+                self.proxies.focus = Pane::Nodes;
+                self.proxies.nodes.select(Some(index));
+                Vec::new()
+            }
+            Some(Hit::Profile(index)) => {
+                self.profiles.state.select(Some(index));
+                Vec::new()
+            }
+            Some(Hit::Connection(index)) => {
+                self.connections.state.select(Some(index));
+                Vec::new()
+            }
+            Some(Hit::LogLine(seq)) => {
+                self.logs.selected_seq = Some(seq);
+                self.logs.follow = false;
+                Vec::new()
+            }
+            Some(Hit::SettingCard(card)) => {
+                self.settings_tab.card = card;
+                self.settings_tab.item = 0;
+                Vec::new()
+            }
+            Some(Hit::SettingRow(item)) => {
+                self.settings_tab.item = item;
+                Vec::new()
+            }
+            None => Vec::new(),
+        }
+    }
+
+    /// Do to the cursor what `Enter` would do where the click landed.
+    ///
+    /// Delegating to the key handlers keeps one implementation of "Enter" per
+    /// page instead of a mouse-only copy that would drift away from it.
+    fn activate(&mut self) -> Vec<Command> {
+        let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+        match self.tab {
+            Tab::Proxies => self.on_proxies_enter(),
+            Tab::Profiles => self.on_profiles_key(enter),
+            Tab::Connections => self.on_connections_key(enter),
+            Tab::Logs => self.on_logs_key(enter),
+            Tab::Settings => self.open_setting_panel(),
+            Tab::Home => Vec::new(),
+        }
+    }
+
+    /// The wheel moves the cursor of the list the page is showing.
+    ///
+    /// Turning mouse reporting on takes the terminal's own scrollback away, so
+    /// the wheel has to do something; three rows is a page-turn feel that does
+    /// not overshoot a six-row list.
+    fn wheel(&mut self, delta: i32) {
+        match self.tab {
+            Tab::Proxies => self.move_proxy_cursor(delta),
+            Tab::Profiles => self.move_profile_cursor(delta),
+            Tab::Connections => self.move_connection_cursor(delta),
+            Tab::Logs => self.move_log_cursor(delta.signum(), false),
+            Tab::Settings => {
+                self.settings_tab.move_item(delta.signum());
+            }
+            Tab::Home => {}
+        }
+    }
     // ----- filter editing ---------------------------------------------------
     fn on_filter_key(&mut self, key: KeyEvent) -> Vec<Command> {
         let logs_previous_top = (self.tab == Tab::Logs).then(|| self.log_at_top()).flatten();
@@ -2931,6 +3068,37 @@ mod tests {
             [Command::SaveSettings(settings)] => assert_eq!(settings.ipv6, Some(true)),
             other => panic!("expected SaveSettings, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn the_wheel_moves_the_cursor_by_three_rows() {
+        use crate::protocol::{MouseAction, MouseEvent};
+        let mut app = app_with_catalog();
+        let event = |action| {
+            Event::Mouse(MouseEvent {
+                action,
+                column: 1,
+                row: 1,
+            })
+        };
+        app.update(event(MouseAction::ScrollDown));
+        assert_eq!(app.proxies.group_cursor(), 1, "clamped to the last group");
+        app.update(event(MouseAction::ScrollUp));
+        assert_eq!(app.proxies.group_cursor(), 0);
+    }
+
+    #[test]
+    fn the_mouse_is_ignored_while_a_popup_is_open() {
+        use crate::protocol::{MouseAction, MouseEvent};
+        let mut app = app_with_catalog();
+        app.update(Event::Key(key(KeyCode::Char('?'))));
+        assert!(app.overlay.is_some());
+        let commands = app.update(Event::Mouse(MouseEvent {
+            action: MouseAction::Click,
+            column: 1,
+            row: 1,
+        }));
+        assert!(commands.is_empty(), "the page behind a modal is inert");
     }
 
     #[test]
