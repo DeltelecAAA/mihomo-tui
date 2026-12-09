@@ -42,6 +42,8 @@ pub const HELP: &[Section] = &[
             ("r", "help.global.r10"),
             ("j k", "help.global.r11"),
             ("paste", "help.global.r12"),
+            ("y", "help.global.r15"),
+            ("Ctrl+P :", "help.global.r16"),
             ("?", "help.global.r13"),
             ("q", "help.global.r14"),
         ],
@@ -81,6 +83,15 @@ pub const HELP: &[Section] = &[
             ("X", "help.connections.r4"),
             ("o", "help.connections.r5"),
             ("Enter", "help.connections.r6"),
+        ],
+    },
+    Section {
+        title: "help.rules.title",
+        rows: &[
+            ("j k g G", "help.rules.r1"),
+            ("/", "help.rules.r2"),
+            ("t", "help.rules.r3"),
+            ("r", "help.rules.r4"),
         ],
     },
     Section {
@@ -248,8 +259,26 @@ pub fn footer_hints(app: &App) -> Vec<Hint> {
                 label: "hint.sort",
             },
             Hint {
+                keys: "v",
+                label: "hint.group_by",
+            },
+            Hint {
                 keys: "Enter",
                 label: "hint.details",
+            },
+        ],
+        Tab::Rules => vec![
+            Hint {
+                keys: "/",
+                label: "hint.filter",
+            },
+            Hint {
+                keys: "t",
+                label: "hint.test_rule",
+            },
+            Hint {
+                keys: "r",
+                label: "hint.refresh",
             },
         ],
         Tab::Logs => vec![

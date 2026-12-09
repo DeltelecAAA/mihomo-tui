@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Traffic, unix_now, validate_profile_yaml};
-use crate::paths::{Paths, read_optional, write_atomic};
+use crate::paths::{Paths, read_optional, write_atomic_private};
 
 pub const INDEX_HEADER: &str = "\
 # mihomo-tui subscriptions
@@ -130,7 +130,10 @@ impl ProfileStore {
         let profiles = index
             .profiles
             .into_iter()
-            .filter(|profile| paths.profiles.join(&profile.file).is_file())
+            .filter(|profile| {
+                is_safe_payload_filename(&profile.file)
+                    && paths.profiles.join(&profile.file).is_file()
+            })
             .collect();
         let mut index = ProfileIndex {
             selected: index.selected,
@@ -152,7 +155,7 @@ impl ProfileStore {
 
     pub fn save(&self) -> Result<()> {
         let body = serde_yaml_ng::to_string(&self.index).context("cannot serialize profiles")?;
-        write_atomic(&self.paths.index_file, &format!("{INDEX_HEADER}\n{body}"))
+        write_atomic_private(&self.paths.index_file, &format!("{INDEX_HEADER}\n{body}"))
     }
 
     pub fn items(&self) -> &[Profile] {
@@ -190,8 +193,15 @@ impl ProfileStore {
             .position(|profile| profile.uid == uid)
     }
 
+    fn payload_path(&self, file: &str) -> Result<std::path::PathBuf> {
+        if !is_safe_payload_filename(file) {
+            bail!("unsafe profile payload filename: {file}");
+        }
+        Ok(self.paths.profiles.join(file))
+    }
+
     pub fn body_of(&self, profile: &Profile) -> Result<String> {
-        let path = self.paths.profiles.join(&profile.file);
+        let path = self.payload_path(&profile.file)?;
         std::fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))
     }
 
@@ -210,7 +220,7 @@ impl ProfileStore {
         let file = format!("{uid}.yaml");
         let path = self.paths.profiles.join(&file);
         std::fs::create_dir_all(&self.paths.profiles)?;
-        write_atomic(&path, body)?;
+        write_atomic_private(&path, body)?;
         let profile = Profile {
             uid: uid.clone(),
             name: self.unique_name(&name),
@@ -242,7 +252,7 @@ impl ProfileStore {
         let file = format!("{uid}.yaml");
         let path = self.paths.profiles.join(&file);
         std::fs::create_dir_all(&self.paths.profiles)?;
-        write_atomic(&path, body)?;
+        write_atomic_private(&path, body)?;
         let profile = Profile {
             uid: uid.clone(),
             name: self.unique_name(&name),
@@ -270,7 +280,8 @@ impl ProfileStore {
             bail!("profile not found");
         };
         let file = self.index.profiles[index].file.clone();
-        write_atomic(&self.paths.profiles.join(&file), body)?;
+        let path = self.payload_path(&file)?;
+        write_atomic_private(&path, body)?;
         self.index.profiles[index].updated_at = Some(unix_now());
         self.save()
     }
@@ -289,8 +300,8 @@ impl ProfileStore {
             bail!("profile not found");
         };
         let file = self.index.profiles[index].file.clone();
-        let path = self.paths.profiles.join(&file);
-        write_atomic(&path, body)?;
+        let path = self.payload_path(&file)?;
+        write_atomic_private(&path, body)?;
         let profile = &mut self.index.profiles[index];
         profile.updated_at = Some(unix_now());
         profile.traffic = traffic;
@@ -322,7 +333,9 @@ impl ProfileStore {
             bail!("profile not found");
         };
         let profile = self.index.profiles.remove(index);
-        let _ = std::fs::remove_file(self.paths.profiles.join(&profile.file));
+        if let Ok(path) = self.payload_path(&profile.file) {
+            let _ = std::fs::remove_file(path);
+        }
         if self.index.selected.as_deref() == Some(uid) {
             self.index.selected = self.index.profiles.first().map(|item| item.uid.clone());
         }
@@ -363,6 +376,17 @@ impl ProfileStore {
         }
         format!("{base} ({})", fastrand::u32(1000..9999))
     }
+}
+
+fn is_safe_payload_filename(file: &str) -> bool {
+    if file.is_empty() || file.contains('/') || file.contains('\\') {
+        return false;
+    }
+    let mut components = std::path::Path::new(file).components();
+    matches!(
+        (components.next(), components.next()),
+        (Some(std::path::Component::Normal(_)), None)
+    )
 }
 
 fn new_uid() -> String {

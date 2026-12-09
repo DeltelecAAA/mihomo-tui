@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::model::Mode;
-use crate::paths::{Paths, read_optional, write_atomic};
+use crate::paths::{Paths, read_optional, write_atomic_private};
 
 pub const DEFAULT_MIXED_PORT: u16 = 7890;
 pub const DEFAULT_API_PORT: u16 = 9090;
@@ -92,6 +92,15 @@ pub struct Settings {
     pub system_proxy: bool,
     /// The user asked for the daemon to start at login.
     pub autostart: bool,
+    /// Colour preset (`default`, `light`, `high-contrast`).
+    #[serde(default)]
+    pub theme: ThemePreset,
+    /// Configured remote mihomo controller endpoints.
+    #[serde(default)]
+    pub endpoints: Vec<RemoteEndpoint>,
+    /// Active remote endpoint name (`None` means the local managed core).
+    #[serde(default)]
+    pub active_endpoint: Option<String>,
     /// Whether the login entry is actually installed and enabled. Filled in by
     /// the app, never written to `settings.yaml`.
     #[serde(skip)]
@@ -269,6 +278,9 @@ impl Default for Settings {
             log_retention_days: 7,
             system_proxy: false,
             autostart: false,
+            theme: ThemePreset::Default,
+            endpoints: Vec::new(),
+            active_endpoint: None,
             autostart_active: false,
         }
     }
@@ -293,7 +305,7 @@ impl Settings {
 
     pub fn save(&self, path: &Path) -> Result<()> {
         let body = serde_yaml_ng::to_string(self).context("cannot serialize settings")?;
-        write_atomic(path, &format!("{SETTINGS_HEADER}\n{body}"))
+        write_atomic_private(path, &format!("{SETTINGS_HEADER}\n{body}"))
     }
 
     /// Clamp values that would make the core refuse to start.
@@ -333,7 +345,25 @@ impl Settings {
     }
 
     pub fn api_base(&self) -> String {
+        if let Some(ep) = self.current_endpoint() {
+            let addr = ep.api_address.trim();
+            if addr.starts_with("http://") || addr.starts_with("https://") {
+                return addr.trim_end_matches('/').to_string();
+            }
+            return format!("http://{addr}");
+        }
         format!("http://{}:{}", self.api_host, self.api_port)
+    }
+
+    pub fn current_endpoint(&self) -> Option<&RemoteEndpoint> {
+        let name = self.active_endpoint.as_deref()?;
+        self.endpoints.iter().find(|ep| ep.name == name)
+    }
+
+    pub fn effective_secret(&self) -> &str {
+        self.current_endpoint()
+            .map(|ep| ep.secret.as_str())
+            .unwrap_or(self.secret.as_str())
     }
 
     pub fn api_timeout(&self) -> Duration {
@@ -358,6 +388,53 @@ impl Settings {
             self.mixed_port, self.api_host, self.api_port
         )
     }
+}
+
+/// Visual colour preset for dark, light, or high-contrast terminals.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThemePreset {
+    #[default]
+    Default,
+    Light,
+    HighContrast,
+}
+
+impl ThemePreset {
+    pub const ALL: [&'static str; 3] = ["default", "light", "high-contrast"];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Light => "light",
+            Self::HighContrast => "high-contrast",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "light" => Self::Light,
+            "high-contrast" | "high_contrast" => Self::HighContrast,
+            _ => Self::Default,
+        }
+    }
+
+    pub fn label_key(id: &str) -> &'static str {
+        match id {
+            "light" => "theme.light",
+            "high-contrast" => "theme.high_contrast",
+            _ => "theme.default",
+        }
+    }
+}
+
+/// A saved remote mihomo external-controller endpoint (e.g. OpenWrt / Docker).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RemoteEndpoint {
+    pub name: String,
+    pub api_address: String,
+    pub secret: String,
 }
 
 /// Which card a setting belongs to. Cards are the first navigation level.
@@ -397,6 +474,8 @@ impl SettingCard {
                 SettingField::MixedPort,
                 SettingField::ApiAddress,
                 SettingField::Secret,
+                SettingField::RotateSecret,
+                SettingField::RemoteEndpoints,
                 SettingField::AllowLan,
                 SettingField::IpV6,
                 SettingField::UnifiedDelay,
@@ -407,6 +486,7 @@ impl SettingCard {
             // How this interface behaves.
             Self::App => &[
                 SettingField::Language,
+                SettingField::Theme,
                 SettingField::Mouse,
                 SettingField::AutoStartCore,
                 SettingField::StopCoreOnExit,
@@ -811,6 +891,12 @@ pub enum SettingField {
     Version,
     /// Install or remove the login entry that runs `mihomo-tui daemon`.
     Autostart,
+    /// Visual colour preset (`default`, `light`, `high-contrast`).
+    Theme,
+    /// Switch between the local core and saved remote controllers.
+    RemoteEndpoints,
+    /// Regenerate the API secret with OS CSPRNG and reload the core.
+    RotateSecret,
 }
 
 impl SettingField {
@@ -841,7 +927,7 @@ impl SettingField {
 
     pub fn kind(self) -> FieldKind {
         match self {
-            Self::Mode | Self::LogLevel | Self::Language => FieldKind::Choice,
+            Self::Mode | Self::LogLevel | Self::Language | Self::Theme => FieldKind::Choice,
             Self::AllowLan
             | Self::UnifiedDelay
             | Self::Tun
@@ -853,7 +939,11 @@ impl SettingField {
             | Self::IpV6
             | Self::SystemProxy
             | Self::Mouse => FieldKind::Toggle,
-            Self::EffectiveConfig | Self::ExportDiagnostics | Self::Autostart => FieldKind::Action,
+            Self::EffectiveConfig
+            | Self::ExportDiagnostics
+            | Self::Autostart
+            | Self::RemoteEndpoints
+            | Self::RotateSecret => FieldKind::Action,
             Self::Version => FieldKind::Static,
             _ => FieldKind::Text,
         }
@@ -865,6 +955,7 @@ impl SettingField {
             Self::Mode => &["rule", "global", "direct"],
             Self::LogLevel => &["silent", "error", "warning", "info", "debug"],
             Self::Language => crate::i18n::TAGS,
+            Self::Theme => &ThemePreset::ALL,
             _ => &[],
         }
     }
@@ -879,6 +970,7 @@ impl SettingField {
                 Self::LogLevel => crate::i18n::t(level_key(option)),
                 // The list shows the language's own name, never its tag.
                 Self::Language => crate::i18n::display_name(option),
+                Self::Theme => crate::i18n::t(ThemePreset::label_key(option)),
                 _ => crate::i18n::t("hint.confirm"),
             })
             .collect()
@@ -890,6 +982,7 @@ impl SettingField {
             Self::Mode => settings.mode.id(),
             Self::LogLevel => settings.log_level.as_str(),
             Self::Language => settings.language.as_str(),
+            Self::Theme => settings.theme.id(),
             _ => return 0,
         };
         self.options()
@@ -924,6 +1017,15 @@ impl SettingField {
                     false
                 } else {
                     settings.language = option.to_string();
+                    true
+                }
+            }
+            Self::Theme => {
+                let next = ThemePreset::parse(option);
+                if settings.theme == next {
+                    false
+                } else {
+                    settings.theme = next;
                     true
                 }
             }
@@ -965,6 +1067,9 @@ impl SettingField {
             Self::EffectiveConfig => "field.runtime_config.short",
             Self::ExportDiagnostics => "field.diagnostics.short",
             Self::Autostart => "field.start_at_login.short",
+            Self::Theme => "field.theme.short",
+            Self::RemoteEndpoints => "field.endpoints.short",
+            Self::RotateSecret => "field.rotate_secret.short",
             Self::Language => "field.language.short",
             Self::Mouse => "field.mouse.short",
             Self::Version => "field.version.short",
@@ -1004,6 +1109,9 @@ impl SettingField {
             Self::EffectiveConfig => "field.runtime_config.name",
             Self::ExportDiagnostics => "field.diagnostics.name",
             Self::Autostart => "field.start_at_login.name",
+            Self::Theme => "field.theme.name",
+            Self::RemoteEndpoints => "field.endpoints.name",
+            Self::RotateSecret => "field.rotate_secret.name",
             Self::Language => "field.language.name",
             Self::Mouse => "field.mouse.name",
             Self::Version => "field.version.name",
@@ -1049,6 +1157,9 @@ impl SettingField {
             Self::EffectiveConfig => "field.runtime_config.explain",
             Self::ExportDiagnostics => "field.diagnostics.explain",
             Self::Autostart => "field.start_at_login.explain",
+            Self::Theme => "field.theme.explain",
+            Self::RemoteEndpoints => "field.endpoints.explain",
+            Self::RotateSecret => "field.rotate_secret.explain",
             Self::Language => "field.language.explain",
             Self::Mouse => "field.mouse.explain",
             // The version is self-evident.
@@ -1069,6 +1180,12 @@ impl SettingField {
             Self::Mode => settings.mode.label().to_string(),
             Self::LogLevel => crate::i18n::t(level_key(&settings.log_level)).to_string(),
             Self::Language => crate::i18n::display_name(&settings.language).to_string(),
+            Self::Theme => crate::i18n::t(ThemePreset::label_key(settings.theme.id())).to_string(),
+            Self::RemoteEndpoints => settings
+                .active_endpoint
+                .clone()
+                .unwrap_or_else(|| crate::i18n::t("endpoint.local").to_string()),
+            Self::RotateSecret => crate::i18n::t("field.rotate_secret.action").to_string(),
             Self::Mouse => yes_no(settings.mouse),
             Self::AllowLan => yes_no(settings.allow_lan),
             Self::TestUrl => settings.test_url.clone(),
@@ -1213,7 +1330,13 @@ impl SettingField {
             Self::Language => {
                 return Err(crate::i18n::t("error.pick_from_list").to_string());
             }
-            Self::EffectiveConfig | Self::ExportDiagnostics | Self::Version | Self::Autostart => {
+            Self::EffectiveConfig
+            | Self::ExportDiagnostics
+            | Self::Version
+            | Self::Autostart
+            | Self::Theme
+            | Self::RemoteEndpoints
+            | Self::RotateSecret => {
                 return Err(crate::i18n::t("error.read_only").to_string());
             }
             Self::LogRetention => {
@@ -1298,11 +1421,31 @@ pub fn mask_secret(secret: &str) -> String {
 }
 
 pub fn new_secret() -> String {
+    let mut bytes = [0u8; 8];
+    if !fill_os_random(&mut bytes) {
+        for byte in &mut bytes {
+            *byte = fastrand::u8(..);
+        }
+    }
     let mut out = String::with_capacity(16);
-    for _ in 0..16 {
-        out.push(char::from_digit(fastrand::u32(0..16), 16).unwrap_or('0'));
+    for byte in bytes {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{byte:02x}");
     }
     out
+}
+
+#[cfg(unix)]
+fn fill_os_random(buf: &mut [u8]) -> bool {
+    use std::io::Read;
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut file| file.read_exact(buf))
+        .is_ok()
+}
+
+#[cfg(not(unix))]
+fn fill_os_random(_buf: &mut [u8]) -> bool {
+    false
 }
 
 /// `which`-like PATH lookup without pulling in a crate.

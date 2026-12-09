@@ -143,6 +143,80 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
 
     draw_status_line(frame, Rect { height: 1, ..inner }, app, theme, total);
 
+    if app.connections.group_by != crate::app::ConnectionsGroupBy::None {
+        let groups = app.grouped_connections();
+        if !groups.is_empty() {
+            let table_area = Rect {
+                y: inner.y + 1,
+                height: inner.height.saturating_sub(1),
+                ..inner
+            };
+            let viewport = table_area.height.saturating_sub(1);
+            crate::ui::keep_margin(&mut app.connections.state, groups.len(), viewport);
+            let offset = app.connections.state.offset();
+            let selected = app.connections.state.selected();
+            let header = Row::new([
+                Cell::from(Span::styled(
+                    crate::i18n::t(app.connections.group_by.label_key()),
+                    theme.dim(),
+                )),
+                Cell::from(Span::styled("#", theme.dim())),
+                Cell::from(Span::styled("DL", theme.dim())),
+                Cell::from(Span::styled("UL", theme.dim())),
+            ]);
+            let rows: Vec<Row> = groups
+                .iter()
+                .enumerate()
+                .map(|(idx, g)| {
+                    let is_sel = selected == Some(idx);
+                    let marker = if is_sel { theme.cursor_symbol() } else { " " };
+                    let style = if is_sel {
+                        theme.selection()
+                    } else {
+                        theme.text()
+                    };
+                    Row::new([
+                        Cell::from(Span::styled(
+                            format!("{marker} {}", ellipsize(&g.key, 40)),
+                            style,
+                        )),
+                        Cell::from(Span::styled(g.count.to_string(), style)),
+                        Cell::from(Span::styled(humanize_bytes(g.download), style)),
+                        Cell::from(Span::styled(humanize_bytes(g.upload), style)),
+                    ])
+                })
+                .collect();
+            let table = Table::new(
+                rows,
+                [
+                    Constraint::Fill(1),
+                    Constraint::Length(6),
+                    Constraint::Length(10),
+                    Constraint::Length(10),
+                ],
+            )
+            .header(header)
+            .column_spacing(1);
+            frame.render_stateful_widget(table, table_area, &mut app.connections.state);
+            for vis in 0..usize::from(viewport) {
+                let idx = offset + vis;
+                if idx >= groups.len() {
+                    break;
+                }
+                app.hits.push((
+                    Rect {
+                        x: table_area.x,
+                        y: table_area.y + 1 + vis as u16,
+                        width: table_area.width,
+                        height: 1,
+                    },
+                    crate::app::Hit::Connection(idx),
+                ));
+            }
+            return;
+        }
+    }
+
     if visible.is_empty() {
         let message = if app.connections.filter.is_empty() {
             crate::i18n::t("connections.empty")
@@ -245,7 +319,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     frame.render_stateful_widget(table, table_area, &mut app.connections.state);
     crate::ui::register_rows(
         &mut app.hits,
-        table_area,
+        Rect {
+            y: table_area.y.saturating_add(1),
+            height: table_area.height.saturating_sub(1),
+            ..table_area
+        },
         app.connections.state.offset(),
         rows_len,
         crate::app::Hit::Connection,

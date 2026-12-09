@@ -4,7 +4,7 @@
 //! returns the [`Command`]s to send to the controller. Rendering lives in
 //! [`crate::ui`] and only reads this state.
 use crate::input::{InputOutcome, TextInput};
-use crate::model::{Catalog, Connection, Group, LogLine, Mode, Traffic};
+use crate::model::{Catalog, Connection, Group, LogLevel, LogLine, Mode, RuleEntry, Traffic};
 use crate::profile::Profile;
 use crate::protocol::{Command, CoreState, CoreStatus, Event, Tab, ToastLevel, TrafficSample};
 use crate::settings::{FieldKind, PanelRows, SettingCard, SettingField, Settings};
@@ -190,6 +190,8 @@ pub struct ProxiesState {
     pub loaded_at: Option<Instant>,
     /// Order of the node list; `o` cycles it.
     pub sort: NodeSort,
+    /// When true (`a` key), hide untested/timed-out nodes except the active one.
+    pub only_alive: bool,
 }
 impl ProxiesState {
     pub fn group_cursor(&self) -> usize {
@@ -199,6 +201,44 @@ impl ProxiesState {
         self.nodes.selected().unwrap_or(0)
     }
 }
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ConnectionsGroupBy {
+    #[default]
+    None,
+    Process,
+    Host,
+    Node,
+}
+
+impl ConnectionsGroupBy {
+    pub fn next(self) -> Self {
+        match self {
+            Self::None => Self::Process,
+            Self::Process => Self::Host,
+            Self::Host => Self::Node,
+            Self::Node => Self::None,
+        }
+    }
+
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::None => "conn.group.none",
+            Self::Process => "conn.group.process",
+            Self::Host => "conn.group.host",
+            Self::Node => "conn.group.node",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ConnectionGroupRow {
+    pub key: String,
+    pub count: usize,
+    pub upload: u64,
+    pub download: u64,
+    pub ids: Vec<String>,
+}
+
 #[derive(Default)]
 pub struct ConnectionsState {
     pub items: Vec<Connection>,
@@ -206,7 +246,17 @@ pub struct ConnectionsState {
     pub filter: TextInput,
     pub filter_editing: bool,
     pub sort: Option<ConnSort>,
+    pub group_by: ConnectionsGroupBy,
     pub loaded: bool,
+}
+
+#[derive(Default)]
+pub struct RulesState {
+    pub items: Vec<RuleEntry>,
+    pub state: TableState,
+    pub filter: TextInput,
+    pub filter_editing: bool,
+    pub last_match: Option<String>,
 }
 impl ConnectionsState {
     pub fn sort(&self) -> ConnSort {
@@ -231,6 +281,8 @@ pub struct LogsState {
     /// measurement of the layout rather than of the data.
     pub viewport_height: usize,
     pub new_count: usize,
+    /// Per-level visibility toggles: `[debug, info, warning, error]`.
+    pub levels: [bool; 4],
 }
 impl Default for LogsState {
     fn default() -> Self {
@@ -245,6 +297,23 @@ impl Default for LogsState {
             top: 0,
             viewport_height: 1,
             new_count: 0,
+            levels: [true, true, true, true],
+        }
+    }
+}
+impl LogsState {
+    pub fn allows(&self, level: LogLevel) -> bool {
+        match level {
+            LogLevel::Debug => self.levels[0],
+            LogLevel::Info => self.levels[1],
+            LogLevel::Warning => self.levels[2],
+            LogLevel::Error => self.levels[3],
+        }
+    }
+
+    pub fn toggle_level(&mut self, idx: usize) {
+        if let Some(slot) = self.levels.get_mut(idx) {
+            *slot = !*slot;
         }
     }
 }
@@ -386,6 +455,7 @@ pub struct NodeRow {
     pub name: String,
     pub kind: String,
     pub delay: Option<u64>,
+    pub history: Vec<u64>,
     pub is_group: bool,
     pub current: bool,
     pub pending: bool,
@@ -407,6 +477,15 @@ pub enum Overlay {
     },
     /// The details popup of a settings row: a few knobs behind one toggle.
     Panel(PanelDialog),
+    /// Fuzzy-searchable command palette (`Ctrl+P` / `:`).
+    Palette {
+        input: TextInput,
+        cursor: usize,
+    },
+    /// Switch between the local core and saved remote controllers.
+    EndpointPicker {
+        cursor: usize,
+    },
 }
 
 /// One materialised row of a popup, so `Single` and `Detail` share the same
@@ -445,6 +524,8 @@ pub enum InputPurpose {
     AddSubscription,
     RenameProfile(String),
     EditSetting(SettingField),
+    TestRule,
+    AddEndpoint,
 }
 #[derive(Debug, Clone)]
 pub struct ConfirmDialog {
@@ -465,6 +546,43 @@ pub enum ConfirmAction {
 /// code already knows where every row went, and a second copy of that geometry
 /// would drift the first time a layout changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaletteAction {
+    SwitchTab(Tab),
+    ToggleSystemProxy,
+    ToggleTun,
+    CycleMode,
+    TestGroup,
+    ToggleAliveOnly,
+    CycleConnGroup,
+    TestRule,
+    SwitchEndpoint,
+    RotateSecret,
+    CycleTheme,
+    ExportDiagnostics,
+    ExportLogs,
+    Help,
+}
+
+fn fuzzy_matches(haystack: &str, needle: &str) -> bool {
+    if haystack.contains(needle) {
+        return true;
+    }
+    let mut chars = needle.chars();
+    let Some(mut target) = chars.next() else {
+        return true;
+    };
+    for ch in haystack.chars() {
+        if ch == target {
+            match chars.next() {
+                Some(next) => target = next,
+                None => return true,
+            }
+        }
+    }
+    false
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hit {
     Tab(Tab),
     Group(usize),
@@ -473,13 +591,27 @@ pub enum Hit {
     Connection(usize),
     LogLine(u64),
     SettingCard(SettingCard),
-    SettingRow(usize),
+    SettingRow(SettingCard, usize),
+    ChoiceOption(usize),
+    PanelRow(usize),
+    ModeOption(usize),
+    Rule(usize),
+    PaletteItem(usize),
+    EndpointOption(usize),
+    FooterHint(&'static str),
+    ConfirmAccept,
+    ConfirmCancel,
+    ModalFrame,
 }
 
 pub struct App {
     pub tab: Tab,
     /// Cells that react to the mouse, rebuilt on every frame.
     pub hits: Vec<(ratatui::layout::Rect, Hit)>,
+    /// Starting cell of an active left-button drag selection.
+    pub drag_anchor: Option<(u16, u16)>,
+    /// Active chrome-free drag selection range `((x0, y0), (x1, y1))`.
+    pub selection: Option<((u16, u16), (u16, u16))>,
     pub overlay: Option<Overlay>,
     pub toast: Option<Toast>,
     pub busy: Option<String>,
@@ -491,6 +623,7 @@ pub struct App {
     pub profiles: ProfilesState,
     pub proxies: ProxiesState,
     pub connections: ConnectionsState,
+    pub rules: RulesState,
     pub logs: LogsState,
     pub settings_tab: SettingsState,
     pub should_quit: bool,
@@ -558,6 +691,8 @@ impl App {
         Self {
             tab: Tab::Home,
             hits: Vec::new(),
+            drag_anchor: None,
+            selection: None,
             overlay: None,
             toast: None,
             busy: None,
@@ -577,6 +712,7 @@ impl App {
                 filter: TextInput::new(""),
                 ..ConnectionsState::default()
             },
+            rules: RulesState::default(),
             logs: LogsState::default(),
             settings_tab,
             should_quit: false,
@@ -641,9 +777,16 @@ impl App {
                         name: name.clone(),
                         kind: catalog.kind_of(name).to_string(),
                         delay: catalog.delay_of(name),
+                        history: catalog
+                            .node(name)
+                            .map(|node| node.history.clone())
+                            .unwrap_or_default(),
                         is_group: catalog.node(name).is_some_and(|node| node.is_group),
                         current: *name == now,
                         pending: self.proxies.pending.contains(name),
+                    })
+                    .filter(|row| {
+                        !self.proxies.only_alive || row.current || row.delay.is_some_and(|d| d > 0)
                     })
                     .collect()
             })
@@ -694,13 +837,76 @@ impl App {
         items
     }
 
-    /// Log lines after filtering (only the bounded, in-memory buffer).
+    /// Connections aggregated by process, host, or outbound node.
+    pub fn grouped_connections(&self) -> Vec<ConnectionGroupRow> {
+        let mut buckets: std::collections::BTreeMap<String, ConnectionGroupRow> =
+            std::collections::BTreeMap::new();
+        for conn in self.visible_connections() {
+            let key = match self.connections.group_by {
+                ConnectionsGroupBy::None => conn.target(),
+                ConnectionsGroupBy::Process => {
+                    let p = conn.process();
+                    if p.is_empty() {
+                        "-".to_string()
+                    } else {
+                        p.to_string()
+                    }
+                }
+                ConnectionsGroupBy::Host => {
+                    if conn.metadata.host.is_empty() {
+                        conn.metadata.destination_ip.clone()
+                    } else {
+                        conn.metadata.host.clone()
+                    }
+                }
+                ConnectionsGroupBy::Node => conn.node().to_string(),
+            };
+            let entry = buckets
+                .entry(key.clone())
+                .or_insert_with(|| ConnectionGroupRow {
+                    key,
+                    count: 0,
+                    upload: 0,
+                    download: 0,
+                    ids: Vec::new(),
+                });
+            entry.count += 1;
+            entry.upload = entry.upload.saturating_add(conn.upload);
+            entry.download = entry.download.saturating_add(conn.download);
+            entry.ids.push(conn.id.clone());
+        }
+        let mut rows: Vec<ConnectionGroupRow> = buckets.into_values().collect();
+        match self.connections.sort() {
+            ConnSort::Newest => rows.sort_by_key(|r| std::cmp::Reverse(r.count)),
+            ConnSort::Download => rows.sort_by_key(|r| std::cmp::Reverse(r.download)),
+            ConnSort::Upload => rows.sort_by_key(|r| std::cmp::Reverse(r.upload)),
+        }
+        rows
+    }
+
+    /// Rules after applying the active text filter, preserving 0-based original index.
+    pub fn visible_rules(&self) -> Vec<(usize, &RuleEntry)> {
+        let needle = self.rules.filter.value().trim().to_lowercase();
+        self.rules
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| {
+                needle.is_empty()
+                    || r.rule_type.to_lowercase().contains(&needle)
+                    || r.payload.to_lowercase().contains(&needle)
+                    || r.proxy.to_lowercase().contains(&needle)
+            })
+            .collect()
+    }
+
+    /// Log lines after filtering by level mask and text query.
     pub fn visible_logs(&self) -> Vec<&LogLine> {
         let needle = self.logs.filter.value();
         self.logs
             .lines
             .iter()
-            .filter(|line| line.matches(needle))
+            .filter(|line| self.logs.allows(line.level) && line.matches(needle))
             .collect()
     }
     pub fn visible_log_ids(&self) -> Vec<u64> {
@@ -708,7 +914,9 @@ impl App {
             .lines
             .iter()
             .enumerate()
-            .filter(|(_, line)| line.matches(self.logs.filter.value()))
+            .filter(|(_, line)| {
+                self.logs.allows(line.level) && line.matches(self.logs.filter.value())
+            })
             .map(|(index, _)| self.logs.first_seq + index as u64)
             .collect()
     }
@@ -724,6 +932,7 @@ impl App {
             Tab::Home => false,
             Tab::Proxies => self.proxies.filter_editing,
             Tab::Connections => self.connections.filter_editing,
+            Tab::Rules => self.rules.filter_editing,
             Tab::Logs => self.logs.filter_editing,
             _ => false,
         }
@@ -909,6 +1118,16 @@ impl App {
                     .map(|profile| profile.traffic);
                 Vec::new()
             }
+            Event::Rules(items) => {
+                self.rules.items = items;
+                let count = self.visible_rules().len();
+                if count == 0 {
+                    self.rules.state.select(None);
+                } else if self.rules.state.selected().is_none_or(|i| i >= count) {
+                    self.rules.state.select(Some(0));
+                }
+                Vec::new()
+            }
             Event::Connections(items) => {
                 let previous = self
                     .visible_connections()
@@ -1056,6 +1275,8 @@ impl App {
         if !matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) {
             return Vec::new();
         }
+        self.drag_anchor = None;
+        self.selection = None;
         if self.overlay.is_some() {
             return self.on_overlay_key(key);
         }
@@ -1070,6 +1291,7 @@ impl App {
             Tab::Proxies => self.on_proxies_key(key),
             Tab::Profiles => self.on_profiles_key(key),
             Tab::Connections => self.on_connections_key(key),
+            Tab::Rules => self.on_rules_key(key),
             Tab::Logs => self.on_logs_key(key),
             Tab::Settings => self.on_settings_key(key),
         }
@@ -1083,12 +1305,28 @@ impl App {
                 self.overlay = Some(Overlay::Help { scroll: 0 });
                 Some(Vec::new())
             }
+            KeyCode::Char('y') => Some(self.copy_current()),
             KeyCode::Char('1') => Some(self.switch_tab(Tab::Home)),
             KeyCode::Char('2') => Some(self.switch_tab(Tab::Proxies)),
             KeyCode::Char('3') => Some(self.switch_tab(Tab::Profiles)),
             KeyCode::Char('4') => Some(self.switch_tab(Tab::Connections)),
             KeyCode::Char('5') => Some(self.switch_tab(Tab::Logs)),
             KeyCode::Char('6') => Some(self.switch_tab(Tab::Settings)),
+            KeyCode::Char('7') => Some(self.switch_tab(Tab::Rules)),
+            KeyCode::Char('p') if ctrl => {
+                self.overlay = Some(Overlay::Palette {
+                    input: TextInput::new(""),
+                    cursor: 0,
+                });
+                Some(Vec::new())
+            }
+            KeyCode::Char(':') => {
+                self.overlay = Some(Overlay::Palette {
+                    input: TextInput::new(""),
+                    cursor: 0,
+                });
+                Some(Vec::new())
+            }
             KeyCode::Char(']') => Some(self.switch_tab(self.tab.next())),
             KeyCode::Char('[') => Some(self.switch_tab(self.tab.prev())),
             KeyCode::Char('r') => Some(self.refresh_current_tab()),
@@ -1151,6 +1389,7 @@ impl App {
                 None => vec![Command::RefreshAll],
             },
             Tab::Connections => vec![Command::RefreshConnections],
+            Tab::Rules => vec![Command::RefreshRules],
             Tab::Logs => Vec::new(),
             Tab::Settings => vec![Command::RefreshSystemProxy],
         }
@@ -1193,27 +1432,495 @@ impl App {
 
     fn on_mouse(&mut self, event: crate::protocol::MouseEvent) -> Vec<Command> {
         use crate::protocol::MouseAction;
-        // A popup owns the mouse while it is open: a click that lands on the
-        // page behind a confirmation is never what the user meant.
+        match event.action {
+            MouseAction::Drag => {
+                let pos = (event.column, event.row);
+                let anchor = *self.drag_anchor.get_or_insert(pos);
+                if anchor != pos {
+                    self.selection = Some((anchor, pos));
+                }
+                return Vec::new();
+            }
+            MouseAction::Up => {
+                self.drag_anchor = None;
+                if let Some((start, end)) = self.selection.take()
+                    && start != end
+                {
+                    return vec![Command::CopySelection { start, end }];
+                }
+                return Vec::new();
+            }
+            _ => {
+                self.drag_anchor = None;
+                self.selection = None;
+            }
+        }
+        // A popup owns the mouse while it is open: background page hits are
+        // cleared in `overlay::draw`, so clicks can only target the modal itself.
         if self.overlay.is_some() {
-            return Vec::new();
+            return match event.action {
+                MouseAction::ScrollUp => {
+                    self.wheel_overlay(-3);
+                    Vec::new()
+                }
+                MouseAction::ScrollDown => {
+                    self.wheel_overlay(3);
+                    Vec::new()
+                }
+                MouseAction::Click => {
+                    self.drag_anchor = Some((event.column, event.row));
+                    self.click_overlay(event.column, event.row, false)
+                }
+                MouseAction::DoubleClick => self.click_overlay(event.column, event.row, true),
+                MouseAction::RightClick => {
+                    if let Some(Overlay::Info { body, .. }) = &self.overlay
+                        && !body.is_empty()
+                    {
+                        vec![Command::CopyText(body.clone())]
+                    } else {
+                        Vec::new()
+                    }
+                }
+                MouseAction::MiddleClick | MouseAction::Drag | MouseAction::Up => Vec::new(),
+            };
         }
         match event.action {
-            MouseAction::ScrollUp => {
-                self.wheel(-3);
-                Vec::new()
+            MouseAction::ScrollUp => self.wheel(-3, event.column, event.row),
+            MouseAction::ScrollDown => self.wheel(3, event.column, event.row),
+            MouseAction::Click => {
+                self.drag_anchor = Some((event.column, event.row));
+                self.click(event.column, event.row)
             }
-            MouseAction::ScrollDown => {
-                self.wheel(3);
-                Vec::new()
-            }
-            MouseAction::Click => self.click(event.column, event.row),
             MouseAction::DoubleClick => {
+                if matches!(
+                    self.hit(event.column, event.row),
+                    Some(Hit::ChoiceOption(_))
+                ) {
+                    return self.click(event.column, event.row);
+                }
                 let mut commands = self.click(event.column, event.row);
                 commands.extend(self.activate());
                 commands
             }
+            MouseAction::RightClick => {
+                let mut commands = self.click(event.column, event.row);
+                commands.extend(self.copy_current());
+                commands
+            }
+            MouseAction::MiddleClick => self.middle_click(event.column, event.row),
+            MouseAction::Drag | MouseAction::Up => Vec::new(),
         }
+    }
+
+    /// Plain text for the currently focused item on the active tab, omitting
+    /// UI chrome and never exposing masked secrets.
+    pub fn copy_current(&self) -> Vec<Command> {
+        let text = match self.tab {
+            Tab::Home => self
+                .ip
+                .info
+                .as_ref()
+                .map(|info| info.ip.clone())
+                .filter(|ip| !ip.is_empty())
+                .or_else(|| Some(self.settings.api_base())),
+            Tab::Proxies => match self.proxies.focus {
+                Pane::Groups => self.current_group_name(),
+                Pane::Nodes => {
+                    let nodes = self.visible_nodes();
+                    self.proxies
+                        .nodes
+                        .selected()
+                        .and_then(|idx| nodes.get(idx))
+                        .map(|row| row.name.clone())
+                }
+            },
+            Tab::Profiles => self
+                .profiles
+                .state
+                .selected()
+                .and_then(|idx| self.profiles.items.get(idx))
+                .map(|p| p.url.clone().unwrap_or_else(|| p.name.clone())),
+            Tab::Connections => {
+                if self.connections.group_by != ConnectionsGroupBy::None {
+                    let groups = self.grouped_connections();
+                    self.connections
+                        .state
+                        .selected()
+                        .and_then(|idx| groups.get(idx))
+                        .map(|g| g.key.clone())
+                } else {
+                    let conns = self.visible_connections();
+                    self.connections
+                        .state
+                        .selected()
+                        .and_then(|idx| conns.get(idx))
+                        .map(|c| c.target())
+                }
+            }
+            Tab::Rules => {
+                let rules = self.visible_rules();
+                self.rules
+                    .state
+                    .selected()
+                    .and_then(|idx| rules.get(idx))
+                    .map(|(_, r)| format!("{},{},{}", r.rule_type, r.payload, r.proxy))
+            }
+            Tab::Logs => {
+                let ids = self.visible_log_ids();
+                let visible = self.visible_logs();
+                self.logs
+                    .selected_index(&ids)
+                    .and_then(|idx| visible.get(idx))
+                    .or_else(|| visible.last())
+                    .map(|line| line.text.clone())
+            }
+            Tab::Settings => self
+                .settings_tab
+                .field()
+                .filter(|field| *field != SettingField::Secret)
+                .map(|field| field.value(&self.settings))
+                .filter(|value| !value.is_empty()),
+        };
+        match text {
+            Some(value) if !value.is_empty() => vec![Command::CopyText(value)],
+            _ => Vec::new(),
+        }
+    }
+
+    /// Middle-click quick actions: test node, close connection, or switch tab.
+    fn middle_click(&mut self, column: u16, row: u16) -> Vec<Command> {
+        match self.hit(column, row) {
+            Some(Hit::Node(index)) => {
+                self.proxies.focus = Pane::Nodes;
+                self.proxies.nodes.select(Some(index));
+                let nodes = self.visible_nodes();
+                if let Some(node) = nodes.get(index) {
+                    let provider = self
+                        .proxies
+                        .catalog
+                        .as_ref()
+                        .and_then(|c| c.node(&node.name))
+                        .and_then(|n| n.provider.clone());
+                    self.proxies.pending.insert(node.name.clone());
+                    vec![Command::TestNode {
+                        name: node.name.clone(),
+                        provider,
+                    }]
+                } else {
+                    Vec::new()
+                }
+            }
+            Some(Hit::Connection(index)) => {
+                self.connections.state.select(Some(index));
+                if self.connections.group_by != ConnectionsGroupBy::None {
+                    let groups = self.grouped_connections();
+                    groups
+                        .get(index)
+                        .map(|g| vec![Command::CloseConnections(g.ids.clone())])
+                        .unwrap_or_default()
+                } else {
+                    let list = self.visible_connections();
+                    list.get(index)
+                        .map(|c| vec![Command::CloseConnection { id: c.id.clone() }])
+                        .unwrap_or_default()
+                }
+            }
+            Some(Hit::Tab(tab)) => self.switch_tab(tab),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Execute the action associated with a clicked footer hint chip.
+    fn trigger_footer_hint(&mut self, keys: &'static str) -> Vec<Command> {
+        let code = match keys {
+            "?" => Some(KeyCode::Char('?')),
+            "q" => Some(KeyCode::Char('q')),
+            "/" => Some(KeyCode::Char('/')),
+            "r" => Some(KeyCode::Char('r')),
+            "t" => Some(KeyCode::Char('t')),
+            "T" => Some(KeyCode::Char('T')),
+            "o" => Some(KeyCode::Char('o')),
+            "a" => Some(KeyCode::Char('a')),
+            "v" => Some(KeyCode::Char('v')),
+            "x" => Some(KeyCode::Char('x')),
+            "X" => Some(KeyCode::Char('X')),
+            "f" => Some(KeyCode::Char('f')),
+            "E" => Some(KeyCode::Char('E')),
+            "y" => Some(KeyCode::Char('y')),
+            ":" | "Ctrl+P" => Some(KeyCode::Char(':')),
+            "Enter" => Some(KeyCode::Enter),
+            "Esc" => Some(KeyCode::Esc),
+            _ => None,
+        };
+        match code {
+            Some(c) => self.on_key(KeyEvent::new(c, KeyModifiers::NONE)),
+            None => Vec::new(),
+        }
+    }
+
+    fn move_rule_cursor(&mut self, delta: i32) {
+        let count = self.visible_rules().len();
+        if count == 0 {
+            self.rules.state.select(None);
+            return;
+        }
+        let current = self.rules.state.selected().unwrap_or(0) as i32;
+        let next = (current + delta).clamp(0, count.saturating_sub(1) as i32) as usize;
+        self.rules.state.select(Some(next));
+    }
+
+    fn on_rules_key(&mut self, key: KeyEvent) -> Vec<Command> {
+        if self.rules.filter_editing {
+            match self.rules.filter.handle(key) {
+                InputOutcome::Submitted => {
+                    self.rules.filter_editing = false;
+                }
+                InputOutcome::Cancelled => {
+                    self.rules.filter_editing = false;
+                    self.rules.filter.clear();
+                }
+                InputOutcome::Changed => {
+                    let count = self.visible_rules().len();
+                    self.rules
+                        .state
+                        .select(if count > 0 { Some(0) } else { None });
+                }
+                InputOutcome::Ignored => {}
+            }
+            return Vec::new();
+        }
+        match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                self.move_rule_cursor(1);
+                Vec::new()
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                self.move_rule_cursor(-1);
+                Vec::new()
+            }
+            KeyCode::Char('g') => {
+                if !self.visible_rules().is_empty() {
+                    self.rules.state.select(Some(0));
+                }
+                Vec::new()
+            }
+            KeyCode::Char('G') => {
+                let count = self.visible_rules().len();
+                if count > 0 {
+                    self.rules.state.select(Some(count - 1));
+                }
+                Vec::new()
+            }
+            KeyCode::Char('/') => {
+                self.rules.filter_editing = true;
+                Vec::new()
+            }
+            KeyCode::Esc => {
+                self.rules.filter.clear();
+                self.rules.last_match = None;
+                Vec::new()
+            }
+            KeyCode::Char('t') => {
+                self.overlay = Some(Overlay::Input(InputDialog {
+                    title: crate::i18n::t("rules.test_prompt").to_string(),
+                    hint: String::new(),
+                    input: TextInput::new(""),
+                    purpose: InputPurpose::TestRule,
+                    secret: false,
+                }));
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn palette_matches(&self, query: &str) -> Vec<(PaletteAction, String)> {
+        let q = query.trim().to_lowercase();
+        let all = [
+            (
+                PaletteAction::SwitchTab(Tab::Home),
+                format!("Tab: {}", Tab::Home.title()),
+            ),
+            (
+                PaletteAction::SwitchTab(Tab::Proxies),
+                format!("Tab: {}", Tab::Proxies.title()),
+            ),
+            (
+                PaletteAction::SwitchTab(Tab::Profiles),
+                format!("Tab: {}", Tab::Profiles.title()),
+            ),
+            (
+                PaletteAction::SwitchTab(Tab::Connections),
+                format!("Tab: {}", Tab::Connections.title()),
+            ),
+            (
+                PaletteAction::SwitchTab(Tab::Logs),
+                format!("Tab: {}", Tab::Logs.title()),
+            ),
+            (
+                PaletteAction::SwitchTab(Tab::Settings),
+                format!("Tab: {}", Tab::Settings.title()),
+            ),
+            (
+                PaletteAction::SwitchTab(Tab::Rules),
+                format!("Tab: {}", Tab::Rules.title()),
+            ),
+            (
+                PaletteAction::ToggleSystemProxy,
+                "Toggle System Proxy".to_string(),
+            ),
+            (PaletteAction::ToggleTun, "Toggle TUN Mode".to_string()),
+            (
+                PaletteAction::CycleMode,
+                "Cycle Proxy Mode (Rule/Global/Direct)".to_string(),
+            ),
+            (
+                PaletteAction::TestGroup,
+                "Test Current Proxy Group Latency".to_string(),
+            ),
+            (
+                PaletteAction::ToggleAliveOnly,
+                "Toggle Alive-Only Proxy Filter".to_string(),
+            ),
+            (
+                PaletteAction::CycleConnGroup,
+                "Cycle Connections Grouping (Flat/Process/Host/Node)".to_string(),
+            ),
+            (
+                PaletteAction::TestRule,
+                "Simulate Route Match (Rules)".to_string(),
+            ),
+            (
+                PaletteAction::SwitchEndpoint,
+                "Switch Controller Endpoint (Local / Remote)".to_string(),
+            ),
+            (
+                PaletteAction::RotateSecret,
+                "Rotate API Secret (CSPRNG)".to_string(),
+            ),
+            (
+                PaletteAction::CycleTheme,
+                "Cycle Colour Theme (Default / Light / High Contrast)".to_string(),
+            ),
+            (
+                PaletteAction::ExportDiagnostics,
+                "Export Diagnostics Bundle".to_string(),
+            ),
+            (PaletteAction::ExportLogs, "Export Visible Logs".to_string()),
+            (PaletteAction::Help, "Open Help".to_string()),
+        ];
+        if q.is_empty() {
+            return all.into_iter().collect();
+        }
+        let mut exact = Vec::new();
+        let mut fuzzy = Vec::new();
+        for (action, label) in all {
+            let lower = label.to_lowercase();
+            if lower.contains(&q) {
+                exact.push((action, label));
+            } else if fuzzy_matches(&lower, &q) {
+                fuzzy.push((action, label));
+            }
+        }
+        exact.extend(fuzzy);
+        exact
+    }
+
+    fn run_palette_action(&mut self, action: PaletteAction) -> Vec<Command> {
+        match action {
+            PaletteAction::SwitchTab(tab) => self.switch_tab(tab),
+            PaletteAction::ToggleSystemProxy => {
+                let on = self.sysproxy.is_some();
+                vec![Command::SetSystemProxy(!on)]
+            }
+            PaletteAction::ToggleTun => vec![Command::SetTun(!self.settings.tun)],
+            PaletteAction::CycleMode => vec![Command::SetMode(self.mode.next())],
+            PaletteAction::TestGroup => self
+                .current_group_name()
+                .map(|group| vec![Command::TestGroup { group }])
+                .unwrap_or_default(),
+            PaletteAction::ToggleAliveOnly => {
+                self.proxies.only_alive = !self.proxies.only_alive;
+                Vec::new()
+            }
+            PaletteAction::CycleConnGroup => {
+                self.connections.group_by = self.connections.group_by.next();
+                self.connections.state.select(Some(0));
+                Vec::new()
+            }
+            PaletteAction::TestRule => {
+                self.tab = Tab::Rules;
+                self.overlay = Some(Overlay::Input(InputDialog {
+                    title: crate::i18n::t("rules.test_prompt").to_string(),
+                    hint: String::new(),
+                    input: TextInput::new(""),
+                    purpose: InputPurpose::TestRule,
+                    secret: false,
+                }));
+                Vec::new()
+            }
+            PaletteAction::SwitchEndpoint => {
+                self.overlay = Some(Overlay::EndpointPicker { cursor: 0 });
+                Vec::new()
+            }
+            PaletteAction::RotateSecret => vec![Command::RotateSecret],
+            PaletteAction::CycleTheme => {
+                let mut next = self.settings.clone();
+                next.theme = match next.theme {
+                    crate::settings::ThemePreset::Default => crate::settings::ThemePreset::Light,
+                    crate::settings::ThemePreset::Light => {
+                        crate::settings::ThemePreset::HighContrast
+                    }
+                    crate::settings::ThemePreset::HighContrast => {
+                        crate::settings::ThemePreset::Default
+                    }
+                };
+                self.settings.theme = next.theme;
+                vec![Command::SaveSettings(Box::new(next))]
+            }
+            PaletteAction::ExportDiagnostics => vec![Command::ExportDiagnostics],
+            PaletteAction::ExportLogs => {
+                let body = self
+                    .visible_logs()
+                    .iter()
+                    .map(|l| format!("{} [{}] {}", l.ts, l.level.label(), l.text))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                vec![Command::ExportLogs(body)]
+            }
+            PaletteAction::Help => {
+                self.overlay = Some(Overlay::Help { scroll: 0 });
+                Vec::new()
+            }
+        }
+    }
+
+    fn activate_endpoint_option(&mut self, index: usize) -> Vec<Command> {
+        if index == 0 {
+            return vec![Command::SwitchEndpoint(None)];
+        }
+        if let Some(ep) = self.settings.endpoints.get(index - 1) {
+            return vec![Command::SwitchEndpoint(Some(ep.name.clone()))];
+        }
+        self.overlay = Some(Overlay::Input(InputDialog {
+            title: crate::i18n::t("endpoint.add_prompt").to_string(),
+            hint: "router|192.168.1.1:9090|secret".to_string(),
+            input: TextInput::new(""),
+            purpose: InputPurpose::AddEndpoint,
+            secret: false,
+        }));
+        Vec::new()
+    }
+
+    /// Show a concise confirmation toast after a clipboard copy completes.
+    pub fn notify_copied(&mut self, text: &str) {
+        let first_line = text.lines().next().unwrap_or(text).trim();
+        let preview = crate::ui::text::truncate(first_line, 36);
+        self.toast = Some(Toast {
+            level: ToastLevel::Info,
+            text: crate::i18n::t_args("msg.copied", &[("value", &preview)]),
+            at: Instant::now(),
+        });
     }
 
     /// Move the cursor to what was clicked, without doing anything else.
@@ -1242,21 +1949,149 @@ impl App {
                 self.connections.state.select(Some(index));
                 Vec::new()
             }
+            Some(Hit::Rule(index)) => {
+                self.rules.state.select(Some(index));
+                Vec::new()
+            }
+            Some(Hit::FooterHint(keys)) => self.trigger_footer_hint(keys),
             Some(Hit::LogLine(seq)) => {
                 self.logs.selected_seq = Some(seq);
                 self.logs.follow = false;
                 Vec::new()
             }
             Some(Hit::SettingCard(card)) => {
+                self.settings_tab.choosing = None;
                 self.settings_tab.card = card;
                 self.settings_tab.item = 0;
                 Vec::new()
             }
-            Some(Hit::SettingRow(item)) => {
+            Some(Hit::SettingRow(card, item)) => {
+                self.settings_tab.choosing = None;
+                self.settings_tab.card = card;
                 self.settings_tab.item = item;
                 Vec::new()
             }
-            None => Vec::new(),
+            Some(Hit::ChoiceOption(index)) => {
+                if self.settings_tab.choosing.is_some() {
+                    self.settings_tab.choosing = None;
+                    if let Some(field) = self.settings_tab.field() {
+                        let mut next = self.settings.clone();
+                        if field.apply_choice(&mut next, index) {
+                            return vec![Command::SaveSettings(Box::new(next))];
+                        }
+                    }
+                }
+                Vec::new()
+            }
+            Some(
+                Hit::PanelRow(_)
+                | Hit::ModeOption(_)
+                | Hit::ConfirmAccept
+                | Hit::ConfirmCancel
+                | Hit::ModalFrame
+                | Hit::PaletteItem(_)
+                | Hit::EndpointOption(_),
+            ) => Vec::new(),
+            None => {
+                self.settings_tab.choosing = None;
+                Vec::new()
+            }
+        }
+    }
+
+    fn click_overlay(&mut self, column: u16, row: u16, double: bool) -> Vec<Command> {
+        let hit = self.hit(column, row);
+        match self.overlay.clone() {
+            Some(Overlay::Confirm(dialog)) => match hit {
+                Some(Hit::ConfirmAccept) => {
+                    self.overlay = None;
+                    self.confirm(dialog.action)
+                }
+                Some(Hit::ConfirmCancel) | None => {
+                    self.overlay = None;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            Some(Overlay::Palette { input, .. }) => match hit {
+                Some(Hit::PaletteItem(index)) => {
+                    let items = self.palette_matches(input.value());
+                    self.overlay = None;
+                    if let Some((action, _)) = items.get(index) {
+                        let action = *action;
+                        self.run_palette_action(action)
+                    } else {
+                        Vec::new()
+                    }
+                }
+                None => {
+                    self.overlay = None;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            Some(Overlay::EndpointPicker { .. }) => match hit {
+                Some(Hit::EndpointOption(index)) => {
+                    self.overlay = None;
+                    self.activate_endpoint_option(index)
+                }
+                None => {
+                    self.overlay = None;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            Some(Overlay::ModePicker { .. }) => match hit {
+                Some(Hit::ModeOption(index)) if index < Mode::ALL.len() => {
+                    if double {
+                        self.overlay = None;
+                        vec![Command::SetMode(Mode::ALL[index])]
+                    } else {
+                        self.overlay = Some(Overlay::ModePicker { cursor: index });
+                        Vec::new()
+                    }
+                }
+                None => {
+                    self.overlay = None;
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            Some(Overlay::Panel(mut dialog)) => match hit {
+                Some(Hit::ChoiceOption(index)) if dialog.choosing.is_some() => {
+                    dialog.choosing = Some(index);
+                    self.on_panel_key(dialog, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE))
+                }
+                Some(Hit::PanelRow(index)) => {
+                    let count = self.panel_rows(dialog.rows).len();
+                    if index < count {
+                        dialog.choosing = None;
+                        dialog.editing = None;
+                        dialog.cursor = index;
+                        if double {
+                            return self.on_panel_key(
+                                dialog,
+                                KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+                            );
+                        }
+                        self.overlay = Some(Overlay::Panel(dialog));
+                    }
+                    Vec::new()
+                }
+                None if dialog.editing.is_none() => {
+                    if dialog.choosing.is_some() {
+                        dialog.choosing = None;
+                        self.overlay = Some(Overlay::Panel(dialog));
+                    } else {
+                        self.overlay = None;
+                    }
+                    Vec::new()
+                }
+                _ => Vec::new(),
+            },
+            // Help / Info / Input ignore backdrop clicks so scrolling or stray
+            // clicks never discard text or close a long reference popup.
+            _ => Vec::new(),
         }
     }
 
@@ -1272,7 +2107,7 @@ impl App {
             Tab::Connections => self.on_connections_key(enter),
             Tab::Logs => self.on_logs_key(enter),
             Tab::Settings => self.open_setting_panel(),
-            Tab::Home => Vec::new(),
+            Tab::Home | Tab::Rules => Vec::new(),
         }
     }
 
@@ -1281,16 +2116,116 @@ impl App {
     /// Turning mouse reporting on takes the terminal's own scrollback away, so
     /// the wheel has to do something; three rows is a page-turn feel that does
     /// not overshoot a six-row list.
-    fn wheel(&mut self, delta: i32) {
+    fn wheel(&mut self, delta: i32, column: u16, row: u16) -> Vec<Command> {
+        if matches!(self.hit(column, row), Some(Hit::Tab(_))) {
+            let next = if delta < 0 {
+                self.tab.prev()
+            } else {
+                self.tab.next()
+            };
+            return self.switch_tab(next);
+        }
         match self.tab {
-            Tab::Proxies => self.move_proxy_cursor(delta),
+            Tab::Proxies => {
+                match self.hit(column, row) {
+                    Some(Hit::Group(_)) => self.proxies.focus = Pane::Groups,
+                    Some(Hit::Node(_)) => self.proxies.focus = Pane::Nodes,
+                    _ => {}
+                }
+                self.move_proxy_cursor(delta);
+            }
             Tab::Profiles => self.move_profile_cursor(delta),
             Tab::Connections => self.move_connection_cursor(delta),
+            Tab::Rules => self.move_rule_cursor(delta),
             Tab::Logs => self.move_log_cursor(delta.signum(), false),
             Tab::Settings => {
-                self.settings_tab.move_item(delta.signum());
+                if let Some(cursor) = self.settings_tab.choosing {
+                    if let Some(field) = self.settings_tab.field() {
+                        let count = field.options().len();
+                        let next = if delta < 0 {
+                            cursor.saturating_sub(1)
+                        } else {
+                            (cursor + 1).min(count.saturating_sub(1))
+                        };
+                        self.settings_tab.choosing = Some(next);
+                    }
+                } else {
+                    self.settings_tab.move_item(delta.signum());
+                }
             }
-            Tab::Home => {}
+            Tab::Home => {
+                if delta < 0 {
+                    self.home_scroll = self.home_scroll.saturating_sub(delta.unsigned_abs() as u16);
+                } else {
+                    self.home_scroll = self.home_scroll.saturating_add(delta as u16);
+                }
+            }
+        }
+        Vec::new()
+    }
+
+    fn wheel_overlay(&mut self, delta: i32) {
+        let (width, height) = self.viewport;
+        let area = ratatui::layout::Rect::new(0, 0, width, height);
+        match self.overlay.clone() {
+            Some(Overlay::Help { scroll }) => {
+                let (max_scroll, _) = crate::ui::overlay::help_scroll_metrics(area);
+                let next = if delta < 0 {
+                    scroll.saturating_sub(delta.unsigned_abs() as usize)
+                } else {
+                    scroll.saturating_add(delta as usize)
+                };
+                self.overlay = Some(Overlay::Help {
+                    scroll: next.min(max_scroll),
+                });
+            }
+            Some(Overlay::Info {
+                title,
+                body,
+                scroll,
+            }) => {
+                let (max_scroll, _) = crate::ui::overlay::info_scroll_metrics(&body, area);
+                let next = if delta < 0 {
+                    scroll.saturating_sub(delta.unsigned_abs() as usize)
+                } else {
+                    scroll.saturating_add(delta as usize)
+                };
+                self.overlay = Some(Overlay::Info {
+                    title,
+                    body,
+                    scroll: next.min(max_scroll),
+                });
+            }
+            Some(Overlay::ModePicker { cursor }) => {
+                let next = if delta < 0 {
+                    (cursor + Mode::ALL.len() - 1) % Mode::ALL.len()
+                } else {
+                    (cursor + 1) % Mode::ALL.len()
+                };
+                self.overlay = Some(Overlay::ModePicker { cursor: next });
+            }
+            Some(Overlay::Panel(mut dialog)) => {
+                if let Some(option) = dialog.choosing {
+                    let count = self
+                        .panel_rows(dialog.rows)
+                        .get(dialog.cursor)
+                        .map_or(0, |row| row.options.len());
+                    dialog.choosing = Some(if delta < 0 {
+                        option.saturating_sub(1)
+                    } else {
+                        (option + 1).min(count.saturating_sub(1))
+                    });
+                } else if dialog.editing.is_none() {
+                    let count = self.panel_rows(dialog.rows).len();
+                    dialog.cursor = if delta < 0 {
+                        dialog.cursor.saturating_sub(1)
+                    } else {
+                        (dialog.cursor + 1).min(count.saturating_sub(1))
+                    };
+                }
+                self.overlay = Some(Overlay::Panel(dialog));
+            }
+            _ => {}
         }
     }
     // ----- filter editing ---------------------------------------------------
@@ -1506,6 +2441,16 @@ impl App {
             KeyCode::Char('T') => self.test_group(),
             // `o` cycles the order of the node list; `.` jumps back to the node
             // the group is actually using, which is where latency tests start.
+            KeyCode::Char('a') => {
+                self.proxies.only_alive = !self.proxies.only_alive;
+                let count = self.visible_nodes().len();
+                if count == 0 {
+                    self.proxies.nodes.select(None);
+                } else if self.proxies.nodes.selected().is_none_or(|i| i >= count) {
+                    self.proxies.nodes.select(Some(0));
+                }
+                Vec::new()
+            }
             KeyCode::Char('o') => {
                 self.cycle_node_sort();
                 Vec::new()
@@ -1800,14 +2745,33 @@ impl App {
                 self.connections.filter_editing = true;
                 Vec::new()
             }
+            KeyCode::Char('v') => {
+                self.connections.group_by = self.connections.group_by.next();
+                self.connections.state.select(Some(0));
+                Vec::new()
+            }
             KeyCode::Char('x') => {
-                let id = self
-                    .visible_connections()
-                    .get(self.connections.cursor())
-                    .map(|connection| connection.id.clone());
-                match id {
-                    Some(id) => vec![Command::CloseConnection { id }],
-                    None => Vec::new(),
+                if self.connections.group_by != ConnectionsGroupBy::None {
+                    let groups = self.grouped_connections();
+                    if let Some(group) = self
+                        .connections
+                        .state
+                        .selected()
+                        .and_then(|index| groups.get(index))
+                    {
+                        vec![Command::CloseConnections(group.ids.clone())]
+                    } else {
+                        Vec::new()
+                    }
+                } else {
+                    let id = self
+                        .visible_connections()
+                        .get(self.connections.cursor())
+                        .map(|connection| connection.id.clone());
+                    match id {
+                        Some(id) => vec![Command::CloseConnection { id }],
+                        None => Vec::new(),
+                    }
                 }
             }
             KeyCode::Char('X') => {
@@ -1921,6 +2885,42 @@ impl App {
                     self.logs.new_count = 0;
                     self.sync_logs(None);
                 } // Pausing retains both the current row and the visible range.
+            }
+            KeyCode::Char('d') => {
+                self.logs.toggle_level(0);
+                self.sync_logs(None);
+            }
+            KeyCode::Char('i') => {
+                self.logs.toggle_level(1);
+                self.sync_logs(None);
+            }
+            KeyCode::Char('w') => {
+                self.logs.toggle_level(2);
+                self.sync_logs(None);
+            }
+            KeyCode::Char('e') => {
+                self.logs.toggle_level(3);
+                self.sync_logs(None);
+            }
+            KeyCode::Char('E') => {
+                let body = self
+                    .visible_logs()
+                    .iter()
+                    .map(|l| format!("{} [{}] {}", l.ts, l.level.label(), l.text))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                return vec![Command::ExportLogs(body)];
+            }
+            KeyCode::Char('Y') => {
+                let body = self
+                    .visible_logs()
+                    .iter()
+                    .map(|l| format!("{} [{}] {}", l.ts, l.level.label(), l.text))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                if !body.is_empty() {
+                    return vec![Command::CopyText(body)];
+                }
             }
             KeyCode::Enter => {
                 let ids = self.visible_log_ids();
@@ -2174,6 +3174,13 @@ impl App {
             }
             SettingField::Autostart => {
                 vec![Command::SetAutostart(!self.settings.autostart_active)]
+            }
+            SettingField::RemoteEndpoints => {
+                self.overlay = Some(Overlay::EndpointPicker { cursor: 0 });
+                Vec::new()
+            }
+            SettingField::RotateSecret => {
+                vec![Command::RotateSecret]
             }
             _ => Vec::new(),
         }
@@ -2434,25 +3441,35 @@ impl App {
                 _ => Vec::new(),
             },
             Overlay::Panel(dialog) => self.on_panel_key(dialog, key),
-            Overlay::Help { scroll } => match key.code {
-                KeyCode::Char('q') | KeyCode::Esc | KeyCode::Char('?') | KeyCode::Enter => {
+            Overlay::Help { scroll } => {
+                if matches!(
+                    key.code,
+                    KeyCode::Char('q') | KeyCode::Esc | KeyCode::Char('?') | KeyCode::Enter
+                ) {
                     self.overlay = None;
-                    Vec::new()
+                    return Vec::new();
                 }
-                KeyCode::Char('j') | KeyCode::Down => {
-                    self.overlay = Some(Overlay::Help {
-                        scroll: scroll.saturating_add(1),
-                    });
-                    Vec::new()
-                }
-                KeyCode::Char('k') | KeyCode::Up => {
-                    self.overlay = Some(Overlay::Help {
-                        scroll: scroll.saturating_sub(1),
-                    });
-                    Vec::new()
-                }
-                _ => Vec::new(),
-            },
+                let (width, height) = self.viewport;
+                let area = ratatui::layout::Rect::new(0, 0, width, height);
+                let (max_scroll, viewport) = crate::ui::overlay::help_scroll_metrics(area);
+                let page = viewport.saturating_sub(1).max(1);
+                let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+                let next = match key.code {
+                    KeyCode::Char('j') | KeyCode::Down => scroll.saturating_add(1),
+                    KeyCode::Char('k') | KeyCode::Up => scroll.saturating_sub(1),
+                    KeyCode::Char('d') if ctrl => scroll.saturating_add(page),
+                    KeyCode::Char('u') if ctrl => scroll.saturating_sub(page),
+                    KeyCode::PageDown => scroll.saturating_add(page),
+                    KeyCode::PageUp => scroll.saturating_sub(page),
+                    KeyCode::Char('g') => 0,
+                    KeyCode::Char('G') => max_scroll,
+                    _ => return Vec::new(),
+                };
+                self.overlay = Some(Overlay::Help {
+                    scroll: next.min(max_scroll),
+                });
+                Vec::new()
+            }
             Overlay::Info {
                 title,
                 body,
@@ -2461,6 +3478,19 @@ impl App {
                 if matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q')) {
                     self.overlay = None;
                     return Vec::new();
+                }
+                if key.code == KeyCode::Char('y') {
+                    let cmds = if body.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![Command::CopyText(body.clone())]
+                    };
+                    self.overlay = Some(Overlay::Info {
+                        title,
+                        body,
+                        scroll,
+                    });
+                    return cmds;
                 }
                 let (width, height) = self.viewport;
                 let area = ratatui::layout::Rect::new(0, 0, width, height);
@@ -2481,6 +3511,77 @@ impl App {
                     scroll: next.min(max_scroll),
                 });
                 Vec::new()
+            }
+            Overlay::Palette { mut input, cursor } => match key.code {
+                KeyCode::Esc => {
+                    self.overlay = None;
+                    Vec::new()
+                }
+                KeyCode::Down => {
+                    let count = self.palette_matches(input.value()).len();
+                    let next = if count == 0 { 0 } else { (cursor + 1) % count };
+                    self.overlay = Some(Overlay::Palette {
+                        input,
+                        cursor: next,
+                    });
+                    Vec::new()
+                }
+                KeyCode::Up => {
+                    let count = self.palette_matches(input.value()).len();
+                    let next = if count == 0 {
+                        0
+                    } else if cursor == 0 {
+                        count - 1
+                    } else {
+                        cursor - 1
+                    };
+                    self.overlay = Some(Overlay::Palette {
+                        input,
+                        cursor: next,
+                    });
+                    Vec::new()
+                }
+                KeyCode::Enter => {
+                    let items = self.palette_matches(input.value());
+                    self.overlay = None;
+                    if let Some((action, _)) = items.get(cursor) {
+                        let action = *action;
+                        self.run_palette_action(action)
+                    } else {
+                        Vec::new()
+                    }
+                }
+                _ => {
+                    let _ = input.handle(key);
+                    self.overlay = Some(Overlay::Palette { input, cursor: 0 });
+                    Vec::new()
+                }
+            },
+            Overlay::EndpointPicker { cursor } => {
+                let total = self.settings.endpoints.len() + 2; // Local + saved + Add
+                match key.code {
+                    KeyCode::Esc | KeyCode::Char('q') => {
+                        self.overlay = None;
+                        Vec::new()
+                    }
+                    KeyCode::Char('j') | KeyCode::Down => {
+                        self.overlay = Some(Overlay::EndpointPicker {
+                            cursor: (cursor + 1) % total,
+                        });
+                        Vec::new()
+                    }
+                    KeyCode::Char('k') | KeyCode::Up => {
+                        self.overlay = Some(Overlay::EndpointPicker {
+                            cursor: if cursor == 0 { total - 1 } else { cursor - 1 },
+                        });
+                        Vec::new()
+                    }
+                    KeyCode::Enter => {
+                        self.overlay = None;
+                        self.activate_endpoint_option(cursor)
+                    }
+                    _ => Vec::new(),
+                }
             }
         }
     }
@@ -2509,6 +3610,53 @@ impl App {
                     uid: uid.clone(),
                     name: value,
                 }])
+            }
+            InputPurpose::TestRule => {
+                if value.is_empty() {
+                    self.rules.last_match = None;
+                    return Some(Vec::new());
+                }
+                let banner = match crate::model::match_rule(&self.rules.items, &value) {
+                    Some((idx, rule)) => crate::i18n::t_args(
+                        "rules.match_result",
+                        &[
+                            ("index", &(idx + 1).to_string()),
+                            ("rule_type", &rule.rule_type),
+                            ("payload", &rule.payload),
+                            ("proxy", &rule.proxy),
+                        ],
+                    ),
+                    None => crate::i18n::t_args("rules.match_none", &[("query", &value)]),
+                };
+                self.rules.last_match = Some(banner);
+                Some(Vec::new())
+            }
+            InputPurpose::AddEndpoint => {
+                let parts: Vec<&str> = value.split('|').map(str::trim).collect();
+                if parts.len() < 2 || parts[0].is_empty() || parts[1].is_empty() {
+                    self.toast = Some(Toast {
+                        level: ToastLevel::Error,
+                        text: crate::i18n::t("msg.endpoint_invalid").into(),
+                        at: Instant::now(),
+                    });
+                    return None;
+                }
+                let ep = crate::settings::RemoteEndpoint {
+                    name: parts[0].to_string(),
+                    api_address: parts[1].to_string(),
+                    secret: parts.get(2).copied().unwrap_or("").to_string(),
+                };
+                let mut next = self.settings.clone();
+                if let Some(existing) = next.endpoints.iter_mut().find(|e| e.name == ep.name) {
+                    *existing = ep.clone();
+                } else {
+                    next.endpoints.push(ep.clone());
+                }
+                next.active_endpoint = Some(ep.name.clone());
+                Some(vec![
+                    Command::SaveSettings(Box::new(next)),
+                    Command::SwitchEndpoint(Some(ep.name)),
+                ])
             }
             InputPurpose::EditSetting(field) => {
                 let mut next = self.settings.clone();

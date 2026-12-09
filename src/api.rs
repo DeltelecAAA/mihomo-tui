@@ -11,7 +11,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use reqwest::{Method, StatusCode, Url};
 use serde_json::{Value, json};
 
-use crate::model::{Catalog, Connections, Mode, VersionInfo};
+use crate::model::{Catalog, Connections, Mode, RuleEntry, RulesResponse, VersionInfo};
 
 pub struct Api {
     base: Url,
@@ -279,6 +279,12 @@ impl Api {
     pub async fn connections(&self) -> Result<Connections> {
         let value = self.get(&["connections"]).await?;
         serde_json::from_value(value).context("cannot parse /connections")
+    }
+
+    pub async fn rules(&self) -> Result<Vec<RuleEntry>> {
+        let value = self.get(&["rules"]).await?;
+        let resp: RulesResponse = serde_json::from_value(value).context("cannot parse /rules")?;
+        Ok(resp.rules)
     }
 
     pub async fn close_connection(&self, id: &str) -> Result<()> {

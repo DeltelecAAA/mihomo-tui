@@ -100,7 +100,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     } else {
         // One framed list owns the whole area and the keyboard focus.
         let showing_nodes = app.proxies.focus == Pane::Nodes;
-        let title_text = if showing_nodes { " nodes " } else { " groups " };
+        let title_text = if showing_nodes {
+            crate::i18n::t("pane.nodes")
+        } else {
+            crate::i18n::t("pane.groups")
+        };
         let inner = panel(frame, cards, title(theme, title_text), true, theme);
         if showing_nodes {
             draw_nodes(frame, inner, app, theme);
@@ -494,7 +498,13 @@ fn node_line(
     let delay = if node.pending {
         if theme.unicode { "…" } else { "..." }.to_string()
     } else {
-        latency_label(node.delay)
+        let base = latency_label(node.delay);
+        let spark = crate::model::delay_sparkline(&node.history, theme.unicode);
+        if spark.is_empty() || base.len() + spark.len() + 1 > 10 {
+            base
+        } else {
+            format!("{spark} {base}")
+        }
     };
     let cursor = text::width(theme.cursor_symbol());
     let fixed = cursor + 2 + 1 + 9 + 1 + 1 + 8;

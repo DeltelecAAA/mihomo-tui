@@ -46,15 +46,41 @@ pub struct Theme {
 
 impl Theme {
     pub fn new(color: bool, unicode: bool) -> Self {
-        Self {
-            color,
-            unicode,
-            accent: Color::Cyan,
-            muted: Color::DarkGray,
-            border: Color::DarkGray,
-            danger: Color::Red,
-            warning: Color::Yellow,
-            success: Color::Green,
+        Self::with_preset(color, unicode, crate::settings::ThemePreset::Default)
+    }
+
+    pub fn with_preset(color: bool, unicode: bool, preset: crate::settings::ThemePreset) -> Self {
+        match preset {
+            crate::settings::ThemePreset::Default => Self {
+                color,
+                unicode,
+                accent: Color::Cyan,
+                muted: Color::DarkGray,
+                border: Color::DarkGray,
+                danger: Color::Red,
+                warning: Color::Yellow,
+                success: Color::Green,
+            },
+            crate::settings::ThemePreset::Light => Self {
+                color,
+                unicode,
+                accent: Color::Blue,
+                muted: Color::DarkGray,
+                border: Color::Gray,
+                danger: Color::Red,
+                warning: Color::Magenta,
+                success: Color::Green,
+            },
+            crate::settings::ThemePreset::HighContrast => Self {
+                color,
+                unicode,
+                accent: Color::LightCyan,
+                muted: Color::Gray,
+                border: Color::White,
+                danger: Color::LightRed,
+                warning: Color::LightYellow,
+                success: Color::LightGreen,
+            },
         }
     }
 
@@ -262,6 +288,30 @@ impl Theme {
         const ASCII: [&str; 4] = ["|", "/", "-", "\\"];
         let frames = if self.unicode { UNICODE } else { ASCII };
         frames[tick % frames.len()]
+    }
+}
+
+impl Theme {
+    /// Whether a rendered cell symbol is decorative UI chrome (box-drawing borders,
+    /// block elements, braille sparklines/spinners, or list cursor markers) that
+    /// should be omitted during chrome-free drag selection copy.
+    pub fn is_chrome(symbol: &str) -> bool {
+        let mut chars = symbol.chars();
+        let Some(ch) = chars.next() else {
+            return false;
+        };
+        if chars.next().is_some() {
+            return false;
+        }
+        matches!(
+            ch,
+            '\u{2500}'..='\u{257F}'
+                | '\u{2580}'..='\u{259F}'
+                | '\u{2800}'..='\u{28FF}'
+                | '›'
+                | '•'
+                | '·'
+        )
     }
 }
 

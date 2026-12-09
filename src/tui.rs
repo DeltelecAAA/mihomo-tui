@@ -102,10 +102,12 @@ async fn event_loop(
     frames.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut dirty = true;
     let mut last_area = terminal.size().ok();
+    let mut screen = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::default());
     // Nothing has been drawn yet, so there is no frame to read the size back
     // from: tell the state machine where it is about to be drawn.
     if let Some(size) = last_area {
         apply(
+            &screen,
             app,
             commands,
             Event::Resize {
@@ -126,7 +128,10 @@ async fn event_loop(
         mouse.set(app.settings.mouse);
         if dirty {
             terminal
-                .draw(|frame| app.draw(frame))
+                .draw(|frame| {
+                    app.draw(frame);
+                    screen = frame.buffer_mut().clone();
+                })
                 .context("cannot draw the interface")?;
             dirty = false;
         }
@@ -153,13 +158,13 @@ async fn event_loop(
                     if needs_frame(&event, app.tab) {
                         redraw = true;
                     }
-                    apply(app, commands, event);
+                    apply(&screen, app, commands, event);
                 }
                 dirty |= redraw;
             }
             _ = ticker.tick() => {
                 let had_toast = app.toast.is_some();
-                apply(app, commands, Event::Tick);
+                apply(&screen, app, commands, Event::Tick);
                 // Some terminals resize without delivering an event (a window
                 // resize on Windows, a tmux pane drag). Polling the size is
                 // cheap and keeps the layout honest.
@@ -168,6 +173,7 @@ async fn event_loop(
                     last_area = size;
                     if let Some(size) = size {
                         apply(
+                            &screen,
                             app,
                             commands,
                             Event::Resize {
@@ -206,9 +212,31 @@ async fn event_loop(
 }
 
 /// Feed one event into the state machine and forward the commands it produced.
-fn apply(app: &mut App, commands: &mpsc::UnboundedSender<Command>, event: Event) {
+fn apply(
+    screen: &ratatui::buffer::Buffer,
+    app: &mut App,
+    commands: &mpsc::UnboundedSender<Command>,
+    event: Event,
+) {
     for command in app.update(event) {
-        let _ = commands.send(command);
+        match command {
+            Command::CopyText(text) => {
+                if !text.is_empty() {
+                    crate::clipboard::copy_to_clipboard(&text);
+                    app.notify_copied(&text);
+                }
+            }
+            Command::CopySelection { start, end } => {
+                let text = crate::ui::extract_selection(screen, start, end);
+                if !text.is_empty() {
+                    crate::clipboard::copy_to_clipboard(&text);
+                    app.notify_copied(&text);
+                }
+            }
+            other => {
+                let _ = commands.send(other);
+            }
+        }
     }
 }
 
@@ -221,6 +249,7 @@ fn needs_frame(event: &Event, tab: Tab) -> bool {
     match event {
         Event::Traffic(_) => tab == Tab::Home,
         Event::Connections(_) => tab == Tab::Connections,
+        Event::Rules(_) => tab == Tab::Rules,
         Event::Catalog(_) => matches!(tab, Tab::Home | Tab::Proxies),
         Event::Log(_) => tab == Tab::Logs,
         _ => true,
@@ -302,8 +331,8 @@ fn install_key_reader(tx: mpsc::UnboundedSender<Event>) {
                         let action = match mouse.kind {
                             MouseEventKind::Down(MouseButton::Left) => {
                                 let repeated = last_click.is_some_and(|(x, y, at)| {
-                                    x == mouse.column
-                                        && y == mouse.row
+                                    x.abs_diff(mouse.column) <= 1
+                                        && y.abs_diff(mouse.row) <= 1
                                         && now.duration_since(at) < DOUBLE_CLICK
                                 });
                                 // A second press is the double-click; a third
@@ -319,6 +348,19 @@ fn install_key_reader(tx: mpsc::UnboundedSender<Event>) {
                                     MouseAction::Click
                                 }
                             }
+                            MouseEventKind::Down(MouseButton::Right) => {
+                                last_click = None;
+                                MouseAction::RightClick
+                            }
+                            MouseEventKind::Down(MouseButton::Middle) => {
+                                last_click = None;
+                                MouseAction::MiddleClick
+                            }
+                            MouseEventKind::Drag(MouseButton::Left) => {
+                                last_click = None;
+                                MouseAction::Drag
+                            }
+                            MouseEventKind::Up(MouseButton::Left) => MouseAction::Up,
                             MouseEventKind::ScrollUp => MouseAction::ScrollUp,
                             MouseEventKind::ScrollDown => MouseAction::ScrollDown,
                             _ => continue,

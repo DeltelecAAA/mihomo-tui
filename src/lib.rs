@@ -22,6 +22,7 @@ pub mod api;
 pub mod app;
 pub mod autostart;
 pub mod cli;
+pub mod clipboard;
 pub mod controller;
 pub mod core_log;
 pub mod core_process;

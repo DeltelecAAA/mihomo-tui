@@ -13,21 +13,28 @@ use crate::ui::hints::HELP;
 use crate::ui::text::{ellipsize, ellipsize_left, pad, width};
 use crate::ui::theme::Theme;
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &crate::app::App, theme: &Theme) {
-    let Some(overlay) = &app.overlay else {
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut crate::app::App, theme: &Theme) {
+    let Some(overlay) = app.overlay.clone() else {
         return;
     };
-    match overlay {
-        Overlay::Input(dialog) => draw_input(frame, area, dialog, theme),
-        Overlay::Confirm(dialog) => draw_confirm(frame, area, dialog, theme),
+    // A modal owns the entire pointer hit-map while open, so background rows
+    // can never be matched by mistake.
+    app.hits.clear();
+    match &overlay {
+        Overlay::Input(dialog) => draw_input(frame, area, app, dialog, theme),
+        Overlay::Confirm(dialog) => draw_confirm(frame, area, app, dialog, theme),
         Overlay::ModePicker { cursor } => draw_mode_picker(frame, area, app, *cursor, theme),
-        Overlay::Help { scroll } => draw_help(frame, area, *scroll, theme),
+        Overlay::Help { scroll } => draw_help(frame, area, app, *scroll, theme),
         Overlay::Info {
             title,
             body,
             scroll,
-        } => draw_info(frame, area, title, body, *scroll, theme),
+        } => draw_info(frame, area, app, title, body, *scroll, theme),
         Overlay::Panel(dialog) => draw_panel(frame, area, app, dialog, theme),
+        Overlay::Palette { input, cursor } => draw_palette(frame, area, app, input, *cursor, theme),
+        Overlay::EndpointPicker { cursor } => {
+            draw_endpoint_picker(frame, area, app, *cursor, theme)
+        }
     }
 }
 
@@ -35,7 +42,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &crate::app::App, theme: &Theme)
 fn draw_panel(
     frame: &mut Frame,
     area: Rect,
-    app: &crate::app::App,
+    app: &mut crate::app::App,
     dialog: &crate::app::PanelDialog,
     theme: &Theme,
 ) {
@@ -145,6 +152,14 @@ fn draw_panel(
         ..inner
     };
     frame.render_widget(Paragraph::new(lines), body);
+    app.hits.push((rect, crate::app::Hit::ModalFrame));
+    crate::ui::register_rows(
+        &mut app.hits,
+        body,
+        0,
+        rows.len(),
+        crate::app::Hit::PanelRow,
+    );
     if let Some((x, y)) = caret {
         frame.set_cursor_position((x.min(inner.right().saturating_sub(1)), y));
     }
@@ -208,6 +223,19 @@ fn draw_panel(
                 area,
             );
             crate::ui::option_list(frame, list, row.label, row.options, option, theme);
+            let list_inner = Rect {
+                x: list.x.saturating_add(1),
+                y: list.y.saturating_add(1),
+                width: list.width.saturating_sub(2),
+                height: list.height.saturating_sub(2),
+            };
+            crate::ui::register_rows(
+                &mut app.hits,
+                list_inner,
+                0,
+                row.options.len(),
+                crate::app::Hit::ChoiceOption,
+            );
         }
     }
 }
@@ -223,9 +251,16 @@ fn frame_block(title: &str, theme: &Theme, width: u16) -> Block<'static> {
     )))
 }
 
-fn draw_input(frame: &mut Frame, area: Rect, dialog: &InputDialog, theme: &Theme) {
+fn draw_input(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut crate::app::App,
+    dialog: &InputDialog,
+    theme: &Theme,
+) {
     let box_width = 66u16.min(area.width.saturating_sub(4));
     let rect = centered(area, box_width, 6);
+    app.hits.push((rect, crate::app::Hit::ModalFrame));
     frame.render_widget(Clear, rect);
     let block = frame_block(&dialog.title, theme, box_width);
     let inner = block.inner(rect);
@@ -333,7 +368,13 @@ fn input_window(value: &str, cursor: usize, available: usize) -> (String, usize)
     (shown, cursor_cells)
 }
 
-fn draw_confirm(frame: &mut Frame, area: Rect, dialog: &ConfirmDialog, theme: &Theme) {
+fn draw_confirm(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut crate::app::App,
+    dialog: &ConfirmDialog,
+    theme: &Theme,
+) {
     let width = 60u16.min(area.width.saturating_sub(4));
     let rect = centered(area, width, 8);
     frame.render_widget(Clear, rect);
@@ -353,6 +394,9 @@ fn draw_confirm(frame: &mut Frame, area: Rect, dialog: &ConfirmDialog, theme: &T
             ..inner
         },
     );
+    app.hits.push((rect, crate::app::Hit::ModalFrame));
+    let confirm_text = format!("[ Enter {} ] ", dialog.confirm_label);
+    let cancel_text = format!("Esc {}", crate::i18n::t("hint.cancel"));
     let buttons = Line::from(vec![
         Span::styled("[ ", theme.dim()),
         Span::styled("Enter", theme.hint_key()),
@@ -361,20 +405,42 @@ fn draw_confirm(frame: &mut Frame, area: Rect, dialog: &ConfirmDialog, theme: &T
         Span::styled("   Esc", theme.hint_key()),
         Span::styled(format!(" {}", crate::i18n::t("hint.cancel")), theme.dim()),
     ]);
-    frame.render_widget(
-        Paragraph::new(buttons),
+    let button_row = Rect {
+        y: inner.y + inner.height - 1,
+        height: 1,
+        ..inner
+    };
+    frame.render_widget(Paragraph::new(buttons), button_row);
+    let accept_w = u16::try_from(width_of(&confirm_text))
+        .unwrap_or(0)
+        .min(button_row.width);
+    app.hits.push((
         Rect {
-            y: inner.y + inner.height - 1,
-            height: 1,
-            ..inner
+            width: accept_w,
+            ..button_row
         },
-    );
+        crate::app::Hit::ConfirmAccept,
+    ));
+    let cancel_x = button_row.x.saturating_add(accept_w).saturating_add(3);
+    if cancel_x < button_row.right() {
+        let cancel_w = u16::try_from(width_of(&cancel_text))
+            .unwrap_or(0)
+            .min(button_row.right().saturating_sub(cancel_x));
+        app.hits.push((
+            Rect {
+                x: cancel_x,
+                width: cancel_w,
+                ..button_row
+            },
+            crate::app::Hit::ConfirmCancel,
+        ));
+    }
 }
 
 fn draw_mode_picker(
     frame: &mut Frame,
     area: Rect,
-    app: &crate::app::App,
+    app: &mut crate::app::App,
     cursor: usize,
     theme: &Theme,
 ) {
@@ -411,6 +477,14 @@ fn draw_mode_picker(
         })
         .collect();
     frame.render_widget(Paragraph::new(lines), inner);
+    app.hits.push((rect, crate::app::Hit::ModalFrame));
+    crate::ui::register_rows(
+        &mut app.hits,
+        inner,
+        0,
+        Mode::ALL.len(),
+        crate::app::Hit::ModeOption,
+    );
 }
 
 fn help_lines(theme: &Theme) -> Vec<Line<'static>> {
@@ -433,11 +507,35 @@ fn help_lines(theme: &Theme) -> Vec<Line<'static>> {
     lines
 }
 
-fn draw_help(frame: &mut Frame, area: Rect, scroll: usize, theme: &Theme) {
+fn help_line_count() -> usize {
+    HELP.iter()
+        .map(|section| 1 + section.rows.len())
+        .sum::<usize>()
+        + HELP.len().saturating_sub(1)
+}
+
+/// Returns (maximum first row, page height) for the help modal at `area`.
+pub(crate) fn help_scroll_metrics(area: Rect) -> (usize, usize) {
+    let width = 72u16.min(area.width.saturating_sub(4));
+    let total = help_line_count();
+    let height = (total as u16 + 3).min(area.height.saturating_sub(2));
+    let inner = Block::bordered().inner(centered(area, width, height));
+    let page = usize::from(inner.height);
+    (total.saturating_sub(page), page)
+}
+
+fn draw_help(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut crate::app::App,
+    scroll: usize,
+    theme: &Theme,
+) {
     let width = 72u16.min(area.width.saturating_sub(4));
     let lines = help_lines(theme);
     let height = (lines.len() as u16 + 3).min(area.height.saturating_sub(2));
     let rect = centered(area, width, height);
+    app.hits.push((rect, crate::app::Hit::ModalFrame));
     frame.render_widget(Clear, rect);
     let block = frame_block(crate::i18n::t("overlay.keys_title"), theme, width);
     let inner = block.inner(rect);
@@ -520,10 +618,19 @@ pub(crate) fn info_scroll_metrics(body: &str, area: Rect) -> (usize, usize) {
     (total.saturating_sub(page), page)
 }
 
-fn draw_info(frame: &mut Frame, area: Rect, title: &str, body: &str, scroll: usize, theme: &Theme) {
+fn draw_info(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut crate::app::App,
+    title: &str,
+    body: &str,
+    scroll: usize,
+    theme: &Theme,
+) {
     let width = 76u16.min(area.width.saturating_sub(4));
     let height = 18u16.min(area.height.saturating_sub(2));
     let rect = centered(area, width, height);
+    app.hits.push((rect, crate::app::Hit::ModalFrame));
     frame.render_widget(Clear, rect);
     let block = frame_block(title, theme, width);
     let inner = block.inner(rect);
@@ -562,6 +669,170 @@ fn draw_info(frame: &mut Frame, area: Rect, title: &str, body: &str, scroll: usi
                 ..inner
             },
         );
+    }
+}
+
+fn draw_palette(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut crate::app::App,
+    input: &crate::input::TextInput,
+    cursor: usize,
+    theme: &Theme,
+) {
+    let items = app.palette_matches(input.value());
+    let max_rows = items.len().clamp(1, 10) as u16;
+    let box_area = centered(area, 64, max_rows + 5);
+    frame.render_widget(Clear, box_area);
+    app.hits.push((box_area, crate::app::Hit::ModalFrame));
+
+    let block = Block::default()
+        .borders(ratatui::widgets::Borders::ALL)
+        .border_set(theme.border_set())
+        .border_style(theme.border_active())
+        .title(Span::styled(
+            format!(" {} ", crate::i18n::t("palette.title")),
+            theme.accent_bold(),
+        ));
+    let inner = block.inner(box_area);
+    frame.render_widget(block, box_area);
+    if inner.height < 2 {
+        return;
+    }
+
+    let query_line = Line::from(vec![
+        Span::styled("> ", theme.accent_bold()),
+        Span::styled(input.value().to_string(), theme.text()),
+    ]);
+    frame.render_widget(Paragraph::new(query_line), Rect { height: 1, ..inner });
+
+    let list_y = inner.y + 2;
+    if items.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                crate::i18n::t("palette.empty"),
+                theme.dim(),
+            ))),
+            Rect {
+                x: inner.x,
+                y: list_y,
+                width: inner.width,
+                height: 1,
+            },
+        );
+        return;
+    }
+
+    let visible_rows = usize::from(inner.height.saturating_sub(2));
+    let offset = cursor.saturating_sub(visible_rows.saturating_sub(1));
+    for (vis, (idx, (_, label))) in items
+        .iter()
+        .enumerate()
+        .skip(offset)
+        .take(visible_rows)
+        .enumerate()
+    {
+        let y = list_y + vis as u16;
+        let selected = idx == cursor;
+        let marker = if selected { theme.cursor_symbol() } else { " " };
+        let style = if selected {
+            theme.selection()
+        } else {
+            theme.text()
+        };
+        let row_rect = Rect {
+            x: inner.x,
+            y,
+            width: inner.width,
+            height: 1,
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!(
+                    "{marker} {}",
+                    ellipsize(label, usize::from(inner.width.saturating_sub(2)))
+                ),
+                style,
+            ))),
+            row_rect,
+        );
+        app.hits.push((row_rect, crate::app::Hit::PaletteItem(idx)));
+    }
+}
+
+fn draw_endpoint_picker(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut crate::app::App,
+    cursor: usize,
+    theme: &Theme,
+) {
+    let mut labels = Vec::new();
+    let local_active = app.settings.active_endpoint.is_none();
+    labels.push((
+        format!(
+            "{} ({}:{})",
+            crate::i18n::t("endpoint.local"),
+            app.settings.api_host,
+            app.settings.api_port
+        ),
+        local_active,
+    ));
+    for ep in &app.settings.endpoints {
+        let active = app.settings.active_endpoint.as_deref() == Some(ep.name.as_str());
+        labels.push((format!("{} ({})", ep.name, ep.api_address), active));
+    }
+    labels.push((
+        format!("+ {}", crate::i18n::t("endpoint.add_prompt")),
+        false,
+    ));
+
+    let box_area = centered(area, 62, (labels.len() as u16).min(10) + 4);
+    frame.render_widget(Clear, box_area);
+    app.hits.push((box_area, crate::app::Hit::ModalFrame));
+
+    let block = Block::default()
+        .borders(ratatui::widgets::Borders::ALL)
+        .border_set(theme.border_set())
+        .border_style(theme.border_active())
+        .title(Span::styled(
+            format!(" {} ", crate::i18n::t("endpoint.title")),
+            theme.accent_bold(),
+        ));
+    let inner = block.inner(box_area);
+    frame.render_widget(block, box_area);
+
+    for (idx, (label, active)) in labels.iter().enumerate().take(usize::from(inner.height)) {
+        let selected = idx == cursor;
+        let marker = if selected { theme.cursor_symbol() } else { " " };
+        let mark = if *active {
+            format!(" {}", theme.current_marker())
+        } else {
+            String::new()
+        };
+        let style = if selected {
+            theme.selection()
+        } else {
+            theme.text()
+        };
+        let row_rect = Rect {
+            x: inner.x,
+            y: inner.y + idx as u16,
+            width: inner.width,
+            height: 1,
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!(
+                    "{marker} {}{mark}",
+                    ellipsize(label, usize::from(inner.width.saturating_sub(5)))
+                ),
+                style,
+            ))),
+            row_rect,
+        );
+        app.hits
+            .push((row_rect, crate::app::Hit::EndpointOption(idx)));
     }
 }
 
@@ -739,14 +1010,14 @@ mod tests {
         // Drawn with an explicit theme so the assertion does not depend on the
         // terminal the test happens to run in.
         let theme = crate::ui::theme::Theme::new(true, true);
-        let app = panel_app(0);
-        let Some(Overlay::Panel(dialog)) = &app.overlay else {
+        let mut app = panel_app(0);
+        let Some(Overlay::Panel(dialog)) = app.overlay.clone() else {
             panic!("the panel is open");
         };
         let backend = TestBackend::new(100, 30);
         let mut terminal = Terminal::new(backend).unwrap();
         terminal
-            .draw(|frame| draw_panel(frame, frame.area(), &app, dialog, &theme))
+            .draw(|frame| draw_panel(frame, frame.area(), &mut app, &dialog, &theme))
             .unwrap();
         let buffer = terminal.backend().buffer().clone();
         let screen = crate::ui::screen_lines(&buffer).join("\n");

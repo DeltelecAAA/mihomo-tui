@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use crate::model::{Catalog, Connection, LogLine, Mode};
+use crate::model::{Catalog, Connection, LogLine, Mode, RuleEntry};
 use crate::profile::Profile;
 use crate::settings::Settings;
 
@@ -19,16 +19,18 @@ pub enum Tab {
     Connections,
     Logs,
     Settings,
+    Rules,
 }
 
 impl Tab {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Home,
         Self::Proxies,
         Self::Profiles,
         Self::Connections,
         Self::Logs,
         Self::Settings,
+        Self::Rules,
     ];
 
     /// Stable identifier, written to `settings.yaml`; never translated.
@@ -38,6 +40,7 @@ impl Tab {
             Self::Proxies => "proxies",
             Self::Profiles => "profiles",
             Self::Connections => "connections",
+            Self::Rules => "rules",
             Self::Logs => "logs",
             Self::Settings => "settings",
         }
@@ -51,6 +54,7 @@ impl Tab {
             Self::Proxies => "Proxies",
             Self::Profiles => "Profiles",
             Self::Connections => "Connections",
+            Self::Rules => "Rules",
             Self::Logs => "Logs",
             Self::Settings => "Settings",
         }
@@ -63,6 +67,7 @@ impl Tab {
             Self::Proxies => "tab.proxies",
             Self::Profiles => "tab.profiles",
             Self::Connections => "tab.connections",
+            Self::Rules => "tab.rules",
             Self::Logs => "tab.logs",
             Self::Settings => "tab.settings",
         }
@@ -146,7 +151,12 @@ pub enum Command {
     CloseConnection {
         id: String,
     },
+    CloseConnections(Vec<String>),
     CloseAllConnections,
+    RefreshRules,
+    ExportLogs(String),
+    RotateSecret,
+    SwitchEndpoint(Option<String>),
     SetSystemProxy(bool),
     RefreshSystemProxy,
     /// Turn TUN mode on or off (persisted and applied to the running core).
@@ -158,6 +168,13 @@ pub enum Command {
     ShowRuntimeConfig,
     /// Write a diagnostics report next to the config and report the path.
     ExportDiagnostics,
+    /// Copy plain text to the system clipboard (OSC 52 + platform fallback).
+    CopyText(String),
+    /// Extract chrome-free plain text from the current terminal buffer selection and copy it.
+    CopySelection {
+        start: (u16, u16),
+        end: (u16, u16),
+    },
     /// Install (`true`) or remove the login entry that runs the daemon.
     SetAutostart(bool),
     TabChanged(Tab),
@@ -266,6 +283,14 @@ pub enum MouseAction {
     Click,
     /// A second left press on the same cell inside the double-click window.
     DoubleClick,
+    /// Right button pressed (select item under cursor and copy plain text).
+    RightClick,
+    /// Middle button pressed (quick action: test node / close connection).
+    MiddleClick,
+    /// Left button dragged across cells (chrome-free text selection).
+    Drag,
+    /// Left button released (commits an active drag selection).
+    Up,
     ScrollUp,
     ScrollDown,
 }
@@ -307,6 +332,7 @@ pub enum Event {
         selected: Option<String>,
     },
     Connections(Vec<Connection>),
+    Rules(Vec<RuleEntry>),
     Traffic(TrafficSample),
     Mode(Mode),
     Settings(Box<Settings>),
@@ -380,10 +406,11 @@ mod tests {
 
     #[test]
     fn tab_cycling_wraps() {
-        assert_eq!(Tab::ALL.len(), 6);
+        assert_eq!(Tab::ALL.len(), 7);
         assert_eq!(Tab::Home.next(), Tab::Proxies);
-        assert_eq!(Tab::Settings.next(), Tab::Home);
-        assert_eq!(Tab::Home.prev(), Tab::Settings);
+        assert_eq!(Tab::Settings.next(), Tab::Rules);
+        assert_eq!(Tab::Rules.next(), Tab::Home);
+        assert_eq!(Tab::Home.prev(), Tab::Rules);
         assert_eq!(Tab::ALL[0], Tab::Home);
     }
 

@@ -446,7 +446,12 @@ impl Controller {
             Command::SetMode(mode) => self.set_mode(mode).await,
             Command::RefreshConnections => self.refresh_connections(true).await,
             Command::CloseConnection { id } => self.close_connection(&id).await,
+            Command::CloseConnections(ids) => self.close_connections(ids).await,
             Command::CloseAllConnections => self.close_all_connections().await,
+            Command::RefreshRules => self.refresh_rules().await,
+            Command::ExportLogs(body) => self.export_logs(&body),
+            Command::RotateSecret => self.rotate_secret().await,
+            Command::SwitchEndpoint(name) => self.switch_endpoint(name).await,
             Command::SetSystemProxy(enabled) => self.set_system_proxy(enabled).await,
             Command::RefreshSystemProxy => self.push_system_proxy().await,
             Command::SetTun(enabled) => self.set_tun(enabled).await,
@@ -456,6 +461,7 @@ impl Controller {
                 self.active_tab = tab;
                 match tab {
                     Tab::Connections => self.refresh_connections(true).await,
+                    Tab::Rules => self.refresh_rules().await,
                     Tab::Proxies => self.refresh_catalog().await,
                     Tab::Home => self.refresh_ip(false).await,
                     _ => {}
@@ -468,6 +474,10 @@ impl Controller {
                 self.push_autostart().await;
                 self.refresh_connections(true).await;
                 self.refresh_catalog().await;
+            }
+            Command::CopyText(_) | Command::CopySelection { .. } => {
+                // Handled in the terminal frontend (`tui.rs`) where the
+                // terminal writer and screen buffer live.
             }
             Command::Quit { stop_core } => {
                 // Only a core this session started is ours to stop. One we
@@ -907,9 +917,34 @@ impl Controller {
             ));
             return;
         }
+        let old_yaml = std::fs::read_to_string(&self.paths.runtime_config).unwrap_or_default();
+        let _ = runtime_config::backup_runtime_config(&self.paths);
+        let warnings = runtime_config::audit_subscription_yaml(&body);
+        if !warnings.is_empty() {
+            let summary = warnings
+                .iter()
+                .map(|w| w.detail.as_str())
+                .collect::<Vec<_>>()
+                .join("; ");
+            self.warn(crate::i18n::t_args(
+                "msg.security_audit_warn",
+                &[("summary", &summary)],
+            ));
+        }
         if let Err(err) = runtime_config::write(&self.paths, &self.settings, &body, &profile.name) {
             self.fail(crate::i18n::t("msg.cannot_generate"), err);
             return;
+        }
+        if !old_yaml.is_empty()
+            && let Ok(new_yaml) = std::fs::read_to_string(&self.paths.runtime_config)
+        {
+            let diff = runtime_config::diff_yaml(&old_yaml, &new_yaml);
+            if !diff.is_empty() {
+                self.info(crate::i18n::t_args(
+                    "msg.config_diff",
+                    &[("diff", &diff.summary())],
+                ));
+            }
         }
         self.config_rules = std::fs::read_to_string(&self.paths.runtime_config)
             .map(|text| runtime_config::count_rules(&text))
@@ -1342,6 +1377,96 @@ impl Controller {
         }
     }
 
+    async fn close_connections(&mut self, ids: Vec<String>) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        let mut closed = 0usize;
+        for id in ids {
+            if api.close_connection(&id).await.is_ok() {
+                closed += 1;
+            }
+        }
+        if closed > 0 {
+            self.info(crate::i18n::t_args(
+                "msg.closed_group",
+                &[("count", &closed.to_string())],
+            ));
+            self.refresh_connections(false).await;
+        }
+    }
+
+    async fn refresh_rules(&mut self) {
+        let Some(api) = self.api.clone() else {
+            return;
+        };
+        match api.rules().await {
+            Ok(rules) => {
+                self.send(Event::Rules(rules));
+            }
+            Err(err) => {
+                tracing::debug!(error = %err, "rules refresh failed");
+            }
+        }
+    }
+
+    fn export_logs(&mut self, body: &str) {
+        if body.trim().is_empty() {
+            self.warn(crate::i18n::t("msg.logs_export_empty"));
+            return;
+        }
+        let ts = chrono::Local::now().format("%Y%m%d-%H%M%S");
+        let path = self.paths.root.join(format!("logs-export-{ts}.txt"));
+        match crate::paths::write_atomic_private(&path, body) {
+            Ok(()) => self.ok(crate::i18n::t_args(
+                "msg.logs_exported",
+                &[("path", &path.display().to_string())],
+            )),
+            Err(err) => self.fail(crate::i18n::t("msg.logs_export_failed"), err),
+        }
+    }
+
+    async fn rotate_secret(&mut self) {
+        self.settings.secret = crate::settings::new_secret();
+        if let Err(err) = self.settings.save(&self.paths.settings_file) {
+            self.fail(crate::i18n::t("msg.cannot_save_settings"), err);
+            return;
+        }
+        self.push_settings();
+        if self.rewrite_runtime_config().is_ok() && self.status.state.is_active() {
+            self.stop_core().await;
+            self.start_core().await;
+        } else if let Some(api) = self.build_api() {
+            self.api = Some(api);
+        }
+        self.ok(crate::i18n::t("msg.secret_rotated"));
+    }
+
+    async fn switch_endpoint(&mut self, name: Option<String>) {
+        if let Some(ref target) = name
+            && !self.settings.endpoints.iter().any(|ep| ep.name == *target)
+        {
+            self.warn(crate::i18n::t("msg.endpoint_not_found"));
+            return;
+        }
+        self.settings.active_endpoint = name.clone();
+        if let Err(err) = self.settings.save(&self.paths.settings_file) {
+            self.fail(crate::i18n::t("msg.cannot_save_settings"), err);
+            return;
+        }
+        self.push_settings();
+        if let Some(api) = self.build_api() {
+            self.api = Some(api.clone());
+            self.hydrate(&api).await;
+            self.refresh_rules().await;
+        }
+        let label = name.unwrap_or_else(|| crate::i18n::t("endpoint.local").to_string());
+        self.ok(crate::i18n::t_args(
+            "msg.endpoint_switched",
+            &[("name", &label)],
+        ));
+    }
+
     async fn close_all_connections(&mut self) {
         let Some(api) = self.api.clone() else { return };
         match api.close_all_connections().await {
@@ -1633,7 +1758,7 @@ impl Controller {
                             .as_ref()
                             .map(|api| api.address())
                             .unwrap_or_default(),
-                        secret: self.settings.secret.clone(),
+                        secret: self.settings.effective_secret().to_string(),
                         started: Started::Detached,
                         config_sha: crate::ownership::config_sha(&self.paths.runtime_config),
                         sysproxy_owned: self.sysproxy_owned,
@@ -1700,10 +1825,22 @@ impl Controller {
             },
             Work::Reloaded { result } => match result {
                 Ok(()) => self.ok(crate::i18n::t("msg.config_reloaded")),
-                Err(err) => self.warn(crate::i18n::t_args(
-                    "msg.reload_failed",
-                    &[("error", &err.to_string())],
-                )),
+                Err(err) => {
+                    if matches!(
+                        runtime_config::rollback_runtime_config(&self.paths),
+                        Ok(true)
+                    ) {
+                        self.warn(crate::i18n::t_args(
+                            "msg.reload_rolled_back",
+                            &[("error", &err.to_string())],
+                        ));
+                    } else {
+                        self.warn(crate::i18n::t_args(
+                            "msg.reload_failed",
+                            &[("error", &err.to_string())],
+                        ));
+                    }
+                }
             },
             Work::Selected {
                 group,

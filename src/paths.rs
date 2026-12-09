@@ -241,6 +241,17 @@ pub fn read_optional(path: &Path) -> Result<Option<String>> {
 /// renamed over the target, so a crash or full disk never leaves a truncated
 /// config behind.
 pub fn write_atomic(path: &Path, contents: &str) -> Result<()> {
+    write_atomic_inner(path, contents, false)
+}
+
+/// Like [`write_atomic`], but restricts file permissions to owner-only (`0o600`
+/// on Unix) from creation so files holding secrets or proxy credentials are
+/// never briefly world-readable.
+pub fn write_atomic_private(path: &Path, contents: &str) -> Result<()> {
+    write_atomic_inner(path, contents, true)
+}
+
+fn write_atomic_inner(path: &Path, contents: &str, private: bool) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("cannot create directory {}", parent.display()))?;
@@ -249,7 +260,7 @@ pub fn write_atomic(path: &Path, contents: &str) -> Result<()> {
         "tmp{}",
         std::process::id() % 1000 + fastrand::u32(0..1000)
     ));
-    std::fs::write(&tmp, contents).with_context(|| format!("cannot write {}", tmp.display()))?;
+    write_temp_file(&tmp, contents, private)?;
     // Windows rename fails when the destination is open; retry briefly.
     let mut last_err = None;
     for _ in 0..10 {
@@ -264,6 +275,30 @@ pub fn write_atomic(path: &Path, contents: &str) -> Result<()> {
     let _ = std::fs::remove_file(&tmp);
     let err = last_err.expect("rename was attempted");
     Err(err).with_context(|| format!("cannot replace {}", path.display()))
+}
+
+fn write_temp_file(tmp: &Path, contents: &str, private: bool) -> Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    if private {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    let mut file = options
+        .open(tmp)
+        .with_context(|| format!("cannot write {}", tmp.display()))?;
+    file.write_all(contents.as_bytes())
+        .with_context(|| format!("cannot write {}", tmp.display()))?;
+    #[cfg(unix)]
+    if private {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

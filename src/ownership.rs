@@ -71,7 +71,7 @@ impl CoreLock {
                 .with_context(|| format!("cannot create {}", parent.display()))?;
         }
         let text = serde_json::to_string_pretty(self).context("cannot encode the core lock")?;
-        crate::paths::write_atomic(&path, &text)
+        crate::paths::write_atomic_private(&path, &text)
     }
 
     /// Remove the record, ignoring a missing file.

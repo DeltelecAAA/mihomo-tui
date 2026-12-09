@@ -119,7 +119,7 @@ fn reghits(app: &mut App, area: Rect, page: &Page, scroll: u16) {
             let page_row = rect.y + 1 + u16::try_from(item).unwrap_or(0);
             if let Some(y) = to_screen(page_row) {
                 app.hits
-                    .push((Rect { y, ..row }, crate::app::Hit::SettingRow(item)));
+                    .push((Rect { y, ..row }, crate::app::Hit::SettingRow(*card, item)));
             }
         }
     }
@@ -130,7 +130,7 @@ fn draw_choice(
     frame: &mut Frame,
     viewport: Rect,
     page: &Page,
-    app: &App,
+    app: &mut App,
     theme: &Theme,
     cursor: usize,
     scroll: u16,
@@ -170,6 +170,19 @@ fn draw_choice(
         viewport,
     );
     crate::ui::option_list(frame, rect, field.label(), options, cursor, theme);
+    let inner = Rect {
+        x: rect.x.saturating_add(1),
+        y: rect.y.saturating_add(1),
+        width: rect.width.saturating_sub(2),
+        height: rect.height.saturating_sub(2),
+    };
+    crate::ui::register_rows(
+        &mut app.hits,
+        inner,
+        0,
+        options.len(),
+        crate::app::Hit::ChoiceOption,
+    );
 }
 
 struct Page {
@@ -387,7 +400,7 @@ mod tests {
                     seen_fields += 1;
                 }
             }
-            assert_eq!(seen_fields, 28, "every setting belongs to a card");
+            assert_eq!(seen_fields, 31, "every setting belongs to a card");
         }
     }
 

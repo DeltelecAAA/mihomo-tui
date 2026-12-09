@@ -9,6 +9,7 @@ pub mod logs;
 pub mod overlay;
 pub mod profiles;
 pub mod proxies;
+pub mod rules;
 pub mod search;
 pub mod settings;
 pub mod text;
@@ -116,7 +117,7 @@ pub fn fit_segments(mut segments: Vec<Segment>, width: usize, separator: usize) 
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
-    let theme = Theme::new(app.color, app.unicode);
+    let theme = Theme::with_preset(app.color, app.unicode, app.settings.theme);
     let area = frame.area();
     // Rebuilt every frame: the hit map describes *this* frame's layout.
     app.hits.clear();
@@ -137,6 +138,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Tab::Proxies => proxies::draw(frame, body_area, app, &theme),
         Tab::Profiles => profiles::draw(frame, body_area, app, &theme),
         Tab::Connections => connections::draw(frame, body_area, app, &theme),
+        Tab::Rules => rules::draw(frame, body_area, app, &theme),
         Tab::Logs => logs::draw(frame, body_area, app, &theme),
         Tab::Settings => settings::draw(frame, body_area, app, &theme),
     }
@@ -153,6 +155,110 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else if let Some(message) = &app.toast {
         toast::draw(frame, body_area, message, &theme);
     }
+    if let Some((start, end)) = app.selection {
+        paint_selection(frame.buffer_mut(), start, end, &theme);
+    }
+}
+
+fn normalize_selection(start: (u16, u16), end: (u16, u16)) -> ((u16, u16), (u16, u16)) {
+    if (start.1, start.0) <= (end.1, end.0) {
+        (start, end)
+    } else {
+        (end, start)
+    }
+}
+
+fn paint_selection(buffer: &mut Buffer, start: (u16, u16), end: (u16, u16), theme: &Theme) {
+    let area = *buffer.area();
+    if area.width == 0 || area.height == 0 {
+        return;
+    }
+    let ((sx, sy), (ex, ey)) = normalize_selection(start, end);
+    let max_x = area.right().saturating_sub(1);
+    let max_y = area.bottom().saturating_sub(1);
+    let sy = sy.clamp(area.top(), max_y);
+    let ey = ey.clamp(area.top(), max_y);
+    let style = theme.selection();
+    for y in sy..=ey {
+        let x0 = if y == sy {
+            sx.clamp(area.left(), max_x)
+        } else {
+            area.left()
+        };
+        let x1 = if y == ey {
+            ex.clamp(area.left(), max_x)
+        } else {
+            max_x
+        };
+        if x0 > x1 {
+            continue;
+        }
+        for x in x0..=x1 {
+            if let Some(cell) = buffer.cell_mut((x, y))
+                && !Theme::is_chrome(cell.symbol())
+            {
+                cell.set_style(style);
+            }
+        }
+    }
+}
+
+/// Extract plain text from a terminal buffer selection range, stripping UI
+/// chrome glyphs (box borders, braille bars, cursor bullets) so copied text
+/// pastes cleanly without borders.
+pub fn extract_selection(buffer: &Buffer, start: (u16, u16), end: (u16, u16)) -> String {
+    let area = *buffer.area();
+    if area.width == 0 || area.height == 0 {
+        return String::new();
+    }
+    let ((sx, sy), (ex, ey)) = normalize_selection(start, end);
+    let max_x = area.right().saturating_sub(1);
+    let max_y = area.bottom().saturating_sub(1);
+    let sy = sy.clamp(area.top(), max_y);
+    let ey = ey.clamp(area.top(), max_y);
+    let mut lines = Vec::new();
+    for y in sy..=ey {
+        let x0 = if y == sy {
+            sx.clamp(area.left(), max_x)
+        } else {
+            area.left()
+        };
+        let x1 = if y == ey {
+            ex.clamp(area.left(), max_x)
+        } else {
+            max_x
+        };
+        if x0 > x1 {
+            continue;
+        }
+        let mut line = String::new();
+        let mut x = x0;
+        while x <= x1 {
+            if let Some(cell) = buffer.cell((x, y)) {
+                let sym = cell.symbol();
+                if Theme::is_chrome(sym) {
+                    if !line.ends_with(' ') && !line.is_empty() {
+                        line.push(' ');
+                    }
+                    x += 1;
+                } else {
+                    line.push_str(sym);
+                    let w = text::width(sym).max(1) as u16;
+                    x = x.saturating_add(w);
+                }
+            } else {
+                x += 1;
+            }
+        }
+        let trimmed = line.trim();
+        if !trimmed.is_empty() {
+            lines.push(trimmed.to_string());
+        }
+    }
+    lines.join(
+        "
+",
+    )
 }
 
 /// Push the frame behind a modal into the background.
@@ -752,12 +858,11 @@ mod tests {
     #[test]
     fn tab_window_keeps_the_most_complete_labels_around_selection() {
         assert_eq!(visible_tab_window(60, 0, 3), Some(0..4));
-        assert_eq!(visible_tab_window(60, 3, 3), Some(2..6));
-        assert_eq!(visible_tab_window(60, 5, 3), Some(2..6));
+        assert_eq!(visible_tab_window(60, 6, 3), Some(3..7));
         assert_eq!(visible_tab_window(72, 0, 3), Some(0..5));
-        assert_eq!(visible_tab_window(72, 5, 3), Some(2..6));
+        assert_eq!(visible_tab_window(72, 6, 3), Some(2..7));
         for selected in 0..Tab::ALL.len() {
-            assert_eq!(visible_tab_window(120, selected, 3), Some(0..6));
+            assert_eq!(visible_tab_window(120, selected, 3), Some(0..7));
             for width in 60..=120 {
                 let window = visible_tab_window(width, selected, 3).unwrap();
                 assert!(window.contains(&selected));
@@ -821,7 +926,7 @@ mod tests {
             wide.starts_with(" [1 Home]  ·  2 Proxies  ·  3 Profiles "),
             "{wide}"
         );
-        assert_eq!(wide.matches(" · ").count(), 5);
+        assert_eq!(wide.matches(" · ").count(), 6);
         assert!(!wide.contains('<') && !wide.contains('>'));
 
         let narrow = screen_lines(&render_tab_row(48, Tab::Connections, false, false))[0].clone();

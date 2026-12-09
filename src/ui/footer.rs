@@ -11,7 +11,7 @@ use crate::ui::hints::footer_hints;
 use crate::ui::text;
 use crate::ui::theme::Theme;
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, theme: &Theme) {
     let hints = footer_hints(app);
     let mut spans: Vec<Span> = Vec::new();
     let mut used = 0usize;
@@ -60,24 +60,48 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App, theme: &Theme) {
             spans.push(Span::styled("   ", theme.dim()));
             used += 3;
         }
+        let chip_x = area.x + used as u16;
         spans.push(Span::styled(hint.keys.to_string(), theme.hint_key()));
         spans.push(Span::raw(" "));
         spans.push(Span::styled(
             crate::i18n::t(hint.label).to_string(),
             theme.text(),
+        ));
+        app.hits.push((
+            Rect {
+                x: chip_x,
+                y: area.y,
+                width: (width as u16).min(area.width.saturating_sub(used as u16)),
+                height: 1,
+            },
+            crate::app::Hit::FooterHint(hint.keys),
         ));
         used += width;
     }
     for hint in &hints[tail_len..] {
         if !spans.is_empty() {
             spans.push(Span::styled("   ", theme.dim()));
+            used += 3;
         }
+        let chip_x = area.x + used as u16;
+        let piece = format!("{} {}", hint.keys, crate::i18n::t(hint.label));
+        let width = text::width(&piece);
         spans.push(Span::styled(hint.keys.to_string(), theme.hint_key()));
         spans.push(Span::raw(" "));
         spans.push(Span::styled(
             crate::i18n::t(hint.label).to_string(),
             theme.text(),
         ));
+        app.hits.push((
+            Rect {
+                x: chip_x,
+                y: area.y,
+                width: (width as u16).min(area.width.saturating_sub(used as u16)),
+                height: 1,
+            },
+            crate::app::Hit::FooterHint(hint.keys),
+        ));
+        used += width;
     }
     frame.render_widget(Paragraph::new(Line::from(spans.clone())), area);
     let hint_width = Line::from(spans).width();
@@ -115,7 +139,7 @@ mod tests {
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
 
-    fn render(app: &App, width: u16) -> String {
+    fn render(app: &mut App, width: u16) -> String {
         let backend = TestBackend::new(width, 1);
         let mut terminal = Terminal::new(backend).unwrap();
         terminal
@@ -136,8 +160,8 @@ mod tests {
 
     #[test]
     fn hints_are_shown_for_the_active_tab() {
-        let app = app();
-        let line = render(&app, 120);
+        let mut app = app();
+        let line = render(&mut app, 120);
         assert!(line.contains("select"), "{line}");
         assert!(line.contains("help"));
         assert!(line.contains("quit"));
@@ -147,7 +171,7 @@ mod tests {
     fn hints_change_with_the_tab() {
         let mut app = app();
         app.tab = Tab::Profiles;
-        let line = render(&app, 120);
+        let line = render(&mut app, 120);
         assert!(line.contains("add"));
     }
 
@@ -155,7 +179,7 @@ mod tests {
     fn toast_keeps_hints_visible_in_the_footer() {
         let mut app = app();
         app.update(crate::protocol::Event::success("subscription updated"));
-        let line = render(&app, 120);
+        let line = render(&mut app, 120);
         assert!(!line.contains("subscription updated"));
         assert!(line.contains("help") && line.contains("quit"));
     }
@@ -168,7 +192,7 @@ mod tests {
             let mut app = app();
             app.tab = tab;
             for width in [60u16, 80, 120] {
-                let line = render(&app, width);
+                let line = render(&mut app, width);
                 assert!(
                     line.contains("/ filter"),
                     "{tab:?} at {width} cols lost the search hint: {line}"
@@ -179,9 +203,9 @@ mod tests {
 
     #[test]
     fn narrow_footer_stays_inside_the_width() {
-        let app = app();
+        let mut app = app();
         for width in [60u16, 80, 100, 140] {
-            let line = render(&app, width);
+            let line = render(&mut app, width);
             assert_eq!(line.chars().count(), usize::from(width));
             assert!(line.contains('?'));
             assert!(line.contains('q'));
@@ -196,7 +220,7 @@ mod tests {
             total: 100 * 1024 * 1024 * 1024,
             ..Traffic::default()
         });
-        let line = render(&app, 120);
+        let line = render(&mut app, 120);
         assert!(line.contains("12.0 GB/100.0 GB"), "{line}");
         assert!(line.contains("12%"));
     }

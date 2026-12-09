@@ -165,6 +165,7 @@ impl RawProxy {
 pub struct NodeInfo {
     pub kind: String,
     pub delay: Option<u64>,
+    pub history: Vec<u64>,
     pub provider: Option<String>,
     pub is_group: bool,
 }
@@ -245,6 +246,7 @@ impl Catalog {
                         delay: proxy.delay(),
                         provider: proxy.provider_name.clone(),
                         is_group: true,
+                        history: Vec::new(),
                     },
                 );
             } else {
@@ -276,6 +278,16 @@ impl Catalog {
             NodeInfo {
                 kind: proxy.kind.clone(),
                 delay: proxy.delay(),
+                history: proxy
+                    .history
+                    .iter()
+                    .rev()
+                    .take(6)
+                    .map(|r| r.delay)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect(),
                 provider,
                 is_group: proxy.is_group(),
             },
@@ -704,6 +716,129 @@ pub fn validate_profile_yaml(text: &str) -> Result<()> {
         bail!("the config has no `proxies`, `proxy-providers` or `proxy-groups`");
     }
     Ok(())
+}
+
+/// Compact trend indicator for recent latency samples (oldest to newest).
+pub fn delay_sparkline(history: &[u64], unicode: bool) -> String {
+    if history.len() < 2 {
+        return String::new();
+    }
+    let blocks_u = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    let blocks_a = ['.', ':', '-', '=', '+', '*', '#', '@'];
+    let max = history.iter().copied().max().unwrap_or(1).max(1);
+    history
+        .iter()
+        .map(|&d| {
+            if d == 0 {
+                if unicode { '×' } else { 'x' }
+            } else {
+                let idx = ((d.saturating_mul(7)) / max).min(7) as usize;
+                if unicode {
+                    blocks_u[idx]
+                } else {
+                    blocks_a[idx]
+                }
+            }
+        })
+        .collect()
+}
+
+/// One routing rule returned by `GET /rules`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct RuleEntry {
+    #[serde(rename = "type", default)]
+    pub rule_type: String,
+    #[serde(default)]
+    pub payload: String,
+    #[serde(default)]
+    pub proxy: String,
+    #[serde(default)]
+    pub size: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct RulesResponse {
+    #[serde(default)]
+    pub rules: Vec<RuleEntry>,
+}
+
+/// Simulate which rule matches a target domain or IP address.
+///
+/// Supports `DOMAIN`, `DOMAIN-SUFFIX`, `DOMAIN-KEYWORD`, `IP-CIDR`/`IP-CIDR6`,
+/// and `MATCH` fallback without requiring external crates.
+pub fn match_rule<'a>(rules: &'a [RuleEntry], raw_query: &str) -> Option<(usize, &'a RuleEntry)> {
+    let query = raw_query
+        .trim()
+        .trim_start_matches("http://")
+        .trim_start_matches("https://")
+        .split('/')
+        .next()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if query.is_empty() {
+        return None;
+    }
+    let query_ip: Option<std::net::IpAddr> = query.parse().ok();
+
+    for (index, rule) in rules.iter().enumerate() {
+        let kind = rule.rule_type.to_ascii_uppercase();
+        let payload = rule.payload.trim().to_ascii_lowercase();
+        let matched = match kind.as_str() {
+            "DOMAIN" => query == payload,
+            "DOMAIN-SUFFIX" => {
+                query == payload
+                    || (query.len() > payload.len()
+                        && query.ends_with(&payload)
+                        && query.as_bytes()[query.len() - payload.len() - 1] == b'.')
+            }
+            "DOMAIN-KEYWORD" => !payload.is_empty() && query.contains(&payload),
+            "IP-CIDR" | "IP-CIDR6" => query_ip.is_some_and(|ip| ip_in_cidr(ip, &payload)),
+            "MATCH" => true,
+            _ => false,
+        };
+        if matched {
+            return Some((index, rule));
+        }
+    }
+    None
+}
+
+fn ip_in_cidr(ip: std::net::IpAddr, cidr: &str) -> bool {
+    let Some((net_str, prefix_str)) = cidr.split_once('/') else {
+        return cidr
+            .parse::<std::net::IpAddr>()
+            .map(|other| other == ip)
+            .unwrap_or(false);
+    };
+    let Ok(prefix) = prefix_str.parse::<u32>() else {
+        return false;
+    };
+    match (ip, net_str.parse::<std::net::IpAddr>()) {
+        (std::net::IpAddr::V4(ip4), Ok(std::net::IpAddr::V4(net4))) => {
+            if prefix == 0 {
+                true
+            } else if prefix > 32 {
+                false
+            } else {
+                let mask = u32::MAX << (32 - prefix);
+                (u32::from(ip4) & mask) == (u32::from(net4) & mask)
+            }
+        }
+        (std::net::IpAddr::V6(ip6), Ok(std::net::IpAddr::V6(net6))) => {
+            if prefix == 0 {
+                true
+            } else if prefix > 128 {
+                false
+            } else {
+                let mask = u128::MAX << (128 - prefix);
+                (u128::from(ip6) & mask) == (u128::from(net6) & mask)
+            }
+        }
+        _ => false,
+    }
 }
 
 #[cfg(test)]
